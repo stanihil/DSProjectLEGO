@@ -3,14 +3,16 @@
 # die Live-Kamera auf dem iPhone (getUserMedia braucht einen sicheren Kontext).
 set -euo pipefail
 
-cd "$(dirname "$0")"
+UI_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$UI_DIR/../.." && pwd)"
+cd "$UI_DIR"
 
 MODE="http"
 PORT="8501"
 
 usage() {
   cat <<'EOF'
-Nutzung: ./run_app.sh [--https | --tunnel] [--port N]
+Nutzung: projectV1/UI/run_app.sh [--https | --tunnel] [--port N]
 
   (ohne Option)  HTTP im WLAN (Desktop + iPhone-Datei-Dialog)
   --https        HTTPS mit mkcert (Live-Kamera auf dem iPhone)
@@ -29,13 +31,13 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-if [[ ! -d .venv ]]; then
-  echo "Fehler: .venv fehlt. Zuerst die Abhängigkeiten installieren."
+if [[ ! -d "$REPO_ROOT/.venv" ]]; then
+  echo "Fehler: $REPO_ROOT/.venv fehlt. Zuerst die Abhängigkeiten installieren."
   exit 1
 fi
 
 # shellcheck disable=SC1091
-source .venv/bin/activate
+source "$REPO_ROOT/.venv/bin/activate"
 
 if ! python -c "import streamlit" >/dev/null 2>&1; then
   echo "Fehler: Streamlit ist im venv nicht installiert."
@@ -43,14 +45,14 @@ if ! python -c "import streamlit" >/dev/null 2>&1; then
 fi
 
 # Modelle nur anlegen, wenn der Ordner leer ist; Fehler hier sind nicht fatal.
-python -m webapp.sync_models >/dev/null 2>&1 || true
+python -m webapp.core.sync_models >/dev/null 2>&1 || true
 
 LAN_IP="$(ipconfig getifaddr en0 2>/dev/null || true)"
 if [[ -z "$LAN_IP" ]]; then
   LAN_IP="$(ipconfig getifaddr en1 2>/dev/null || true)"
 fi
 
-ARGS=(run webapp/app.py --server.address 0.0.0.0 --server.port "$PORT"
+ARGS=(run app.py --server.address 0.0.0.0 --server.port "$PORT"
       --browser.gatherUsageStats false)
 
 case "$MODE" in
@@ -70,7 +72,7 @@ case "$MODE" in
 mkcert fehlt:
   brew install mkcert
   mkcert -install
-Danach erneut: ./run_app.sh --https
+Danach erneut: projectV1/UI/run_app.sh --https
 EOF
       exit 1
     fi

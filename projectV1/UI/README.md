@@ -1,4 +1,4 @@
-# Web-App – Streamlit-Demo der Pipeline
+# UI – Streamlit-Demo der Pipeline
 
 ```text
 Foto (Kamera oder Upload)
@@ -10,53 +10,64 @@ Foto (Kamera oder Upload)
 
 ## Starten
 
+Aus dem Repository-Wurzelverzeichnis:
+
 ```bash
 source .venv/bin/activate
-streamlit run webapp/app.py
+streamlit run projectV1/UI/app.py
 ```
 
 Oder mit dem Skript, das auch die Netzwerk-Adresse fürs Handy anzeigt:
 
 ```bash
-./run_app.sh                 # HTTP, im WLAN erreichbar
-./run_app.sh --https         # HTTPS mit mkcert (Live-Kamera auf dem iPhone)
-./run_app.sh --tunnel        # HTTPS über cloudflared, ohne Zertifikat
+./projectV1/UI/run_app.sh                 # HTTP, im WLAN erreichbar
+./projectV1/UI/run_app.sh --https         # HTTPS mit mkcert (Live-Kamera)
+./projectV1/UI/run_app.sh --tunnel        # HTTPS über cloudflared
 ```
+
+Das Skript wechselt selbst in dieses Verzeichnis und findet `.venv` und
+`MODELS/` über die Repo-Wurzel.
 
 Beim ersten Start wird `MODELS/` automatisch gefüllt, falls der Ordner leer
 ist. Sonst:
 
 ```bash
-python -m webapp.sync_models
+PYTHONPATH=projectV1/UI python -m webapp.core.sync_models
 ```
 
 ## Aufbau
 
 ```
-webapp/
-├── app.py                 # Einstiegspunkt (set_page_config + layout.render)
-├── config.py              # Pfade, Defaults
-├── image_io.py            # HEIC/TIFF/PNG → RGB (EXIF, Transparenz)
-├── models_registry.py     # scannt MODELS/, liest Sidecar-JSONs
-├── pipeline.py            # Detection → Crop → Klassifikation (kein Streamlit)
-├── sync_models.py         # MODELS/ füllen (Symlinks oder Kopien)
-└── ui/
-    ├── layout.py          # Kopfzeile, automatische Ansicht, Modell-Container
-    ├── controls.py        # Modellwahl + Einstellungen
-    ├── common.py          # Bildquelle, Lauf, Ergebnisdarstellung
-    ├── style.py           # CSS (Karten, Pills, Metriken)
-    ├── web_view.py        # Desktop: zwei Spalten
-    └── mobile_view.py     # Handy: eine Spalte, Liste zuerst
+projectV1/UI/
+├── app.py                       # Streamlit-Einstieg (set_page_config)
+├── run_app.sh                   # Startskript (HTTP/HTTPS/Tunnel)
+├── README.md
+└── webapp/
+    ├── core/                    # ohne Streamlit, direkt testbar
+    │   ├── config.py            # Pfade, Defaults
+    │   ├── image_io.py          # HEIC/TIFF/PNG → RGB
+    │   ├── models_registry.py   # scannt MODELS/, liest Sidecar-JSONs
+    │   ├── pipeline.py          # Detection → Crop → Klassifikation
+    │   └── sync_models.py       # MODELS/ füllen
+    └── ui/
+        ├── layout.py            # Kopfzeile, automatische Ansicht
+        ├── controls.py          # Modellwahl + Einstellungen
+        ├── common.py            # Bildquelle, Lauf, Ergebnisdarstellung
+        ├── style.py             # CSS (Karten, Pills, Metriken)
+        └── views/
+            ├── web.py           # Desktop: zwei Spalten
+            └── mobile.py        # Handy: eine Spalte, Liste zuerst
 ```
 
-`pipeline.py` importiert kein Streamlit. Damit lässt sich die Pipeline in
-einem Skript oder Test aufrufen:
+`core/pipeline.py` importiert kein Streamlit. Damit lässt sich die Pipeline in
+einem Skript oder Test aufrufen (aus dem Repo-Wurzelverzeichnis mit
+`PYTHONPATH=projectV1/UI`):
 
 ```python
 from PIL import Image
 from ultralytics import YOLO
-from webapp.models_registry import by_task
-from webapp import pipeline
+from webapp.core.models_registry import by_task
+from webapp.core import pipeline
 
 det = by_task("detect")[0]
 cls = by_task("classify")[0]
@@ -132,7 +143,7 @@ Boxen, die das Modell liefert.
 
 ## Bildformate
 
-`image_io.py` normalisiert alles auf RGB, bevor die Pipeline es sieht:
+`core/image_io.py` normalisiert alles auf RGB, bevor die Pipeline es sieht:
 
 | Eingabe | Behandlung |
 |---|---|
@@ -159,12 +170,13 @@ Zwei Wege:
    Datei-Dialog. Dort **„Foto aufnehmen“** wählen – das ist die native
    iPhone-Kamera und braucht keine Browser-Berechtigung.
 2. **Live-Kamera:** App über HTTPS starten.
-   - `./run_app.sh --https` erzeugt mit `mkcert` ein lokales Zertifikat.
-     Die mkcert-Root-CA muss einmal auf dem iPhone installiert und unter
-     *Einstellungen → Allgemein → Info → Zertifikatseinstellungen* als
-     vertrauenswürdig markiert werden.
-   - `./run_app.sh --tunnel` startet `cloudflared` und gibt eine öffentliche
-     HTTPS-URL aus; dort funktioniert die Live-Kamera ohne Zertifikat.
+   - `./projectV1/UI/run_app.sh --https` erzeugt mit `mkcert` ein lokales
+     Zertifikat. Die mkcert-Root-CA muss einmal auf dem iPhone installiert
+     und unter *Einstellungen → Allgemein → Info → Zertifikatseinstellungen*
+     als vertrauenswürdig markiert werden.
+   - `./projectV1/UI/run_app.sh --tunnel` startet `cloudflared` und gibt eine
+     öffentliche HTTPS-URL aus; dort funktioniert die Live-Kamera ohne
+     Zertifikat.
 
 Voraussetzungen: `brew install mkcert` (danach `mkcert -install`) bzw.
 `brew install cloudflared`.

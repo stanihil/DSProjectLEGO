@@ -24,9 +24,9 @@ Gewichte.
 ## Füllen
 
 ```bash
-python -m webapp.sync_models           # Symlinks auf die vorhandenen Modelle
-python -m webapp.sync_models --copy    # echte Kopien (z. B. für Deployment)
-python -m webapp.sync_models --force   # vorhandene Einträge ersetzen
+PYTHONPATH=projectV1/UI python -m webapp.core.sync_models           # Symlinks auf die vorhandenen Modelle
+PYTHONPATH=projectV1/UI python -m webapp.core.sync_models --copy    # echte Kopien (z. B. für Deployment)
+PYTHONPATH=projectV1/UI python -m webapp.core.sync_models --force   # vorhandene Einträge ersetzen
 ```
 
 Quellen:

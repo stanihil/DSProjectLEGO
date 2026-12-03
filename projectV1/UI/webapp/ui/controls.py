@@ -6,9 +6,9 @@ from dataclasses import dataclass
 
 import streamlit as st
 
-from ..config import CROP_MARGIN, DET_CONF
-from ..models_registry import ModelSpec, by_task, reload_models
-from ..pipeline import PipelineSettings, default_device
+from ..core.config import CROP_MARGIN, DET_CONF
+from ..core.models_registry import ModelSpec, by_task, reload_models
+from ..core.pipeline import PipelineSettings, default_device
 
 
 @dataclass
@@ -50,7 +50,8 @@ def render(container=None) -> Selection:
         st.caption(f"{len(det_by_key)} Detection · {len(cls_by_key)} Klassifikation · aus `MODELS/`")
         if not det_by_key and not cls_by_key:
             st.error("Keine Modelle in `MODELS/` gefunden.")
-            st.code("python -m webapp.sync_models", language="bash")
+            st.code("PYTHONPATH=projectV1/UI python -m webapp.core.sync_models",
+                    language="bash")
             return Selection(None, [], PipelineSettings())
 
         _sync_state([NO_DETECTION] + list(det_by_key), list(cls_by_key))

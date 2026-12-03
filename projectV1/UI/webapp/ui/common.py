@@ -10,11 +10,11 @@ from urllib.parse import urlparse
 import streamlit as st
 from PIL import Image
 
-from .. import pipeline
-from ..config import UPLOAD_TYPES
-from ..image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_bytes
-from ..models_registry import ModelSpec
-from ..pipeline import PipelineResult
+from ..core import pipeline
+from ..core.config import UPLOAD_TYPES
+from ..core.image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_bytes
+from ..core.models_registry import ModelSpec
+from ..core.pipeline import PipelineResult
 from .controls import Selection
 
 RESULT_KEY = "pipeline_result"

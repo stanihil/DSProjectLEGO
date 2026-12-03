@@ -107,7 +107,7 @@ The prototype should allow a user to provide an image and receive interpretable 
 
 The planned interface is a lightweight web application, for example Streamlit.
 
-**Current implementation:** [`webapp/`](webapp/README.md) is a modular
+**Current implementation:** [`projectV1/UI/`](projectV1/UI/README.md) is a modular
 Streamlit app. It chooses the desktop or mobile layout automatically from the
 user agent, takes a photo (upload or camera), runs detection → box cropping →
 classification, and lists the detected part numbers with quantities and
@@ -115,14 +115,14 @@ confidence. Models are picked from [`MODELS/`](MODELS/README.md); no path is
 hard-coded.
 
 ```bash
-./run_app.sh              # HTTP, reachable in the local network
-./run_app.sh --https      # HTTPS for the iPhone live camera (mkcert)
+./projectV1/UI/run_app.sh              # HTTP, reachable in the local network
+./projectV1/UI/run_app.sh --https      # HTTPS for the iPhone live camera (mkcert)
 ```
 
 Or directly:
 
 ```bash
-streamlit run webapp/app.py
+streamlit run projectV1/UI/app.py
 ```
 
 The camera API requires HTTPS (or localhost); over plain HTTP the "take
@@ -146,7 +146,7 @@ The currently selected technologies are:
 - **Faster R-CNN:** Initial two-stage object-detection prototype for comparison with YOLO.
 - **Git:** Source-code versioning and collaboration.
 - **Rebrickable API:** LEGO part and set data for the subsequent matching process.
-- **Streamlit:** Lightweight live-demo interface (`webapp/`).
+- **Streamlit:** Lightweight live-demo interface (`projectV1/UI/`).
 
 The exact Python packages, model variant, and API endpoints will be recorded as implementation decisions are made.
 
@@ -274,7 +274,7 @@ The year for these dates should be confirmed with the course schedule.
 - [ ] First YOLO transfer-learning run completed
 - [ ] Evaluation protocol and results documented
 - [ ] Rebrickable inventory and set-matching integration implemented
-- [x] Lightweight live-demo interface implemented (`webapp/`)
+- [x] Lightweight live-demo interface implemented (`projectV1/UI/`)
 - [ ] Working prototype integrated
 - [ ] Presentation prepared
 - [ ] Final documentation and self-reflection completed

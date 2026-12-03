@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ..config import MODELS_DIR
-from ..models_registry import reload_models
-from ..sync_models import ensure_models
-from . import controls, mobile_view, style, web_view
+from ..core.config import MODELS_DIR
+from ..core.models_registry import reload_models
+from ..core.sync_models import ensure_models
+from . import controls, style
+from .views import mobile, web
 
 
 def _looks_mobile() -> bool:
@@ -57,10 +58,10 @@ def render() -> None:
     if _looks_mobile():
         with st.expander("⚙️ Modelle & Einstellungen", expanded=False):
             selection = controls.render(st.container())
-        mobile_view.render(selection)
+        mobile.render(selection)
     else:
         selection = controls.render(st.sidebar)
-        web_view.render(selection)
+        web.render(selection)
 
     st.divider()
     st.caption(

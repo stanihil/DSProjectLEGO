@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import streamlit as st
 
-from . import common
-from .controls import Selection
+from .. import common
+from ..controls import Selection
 
 
 def render(selection: Selection) -> None:

@@ -9,7 +9,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
+CORE_DIR = Path(__file__).resolve().parent       # projectV1/UI/webapp/core
+WEBAPP_DIR = CORE_DIR.parent                     # projectV1/UI/webapp
+UI_DIR = WEBAPP_DIR.parent                       # projectV1/UI
+PROJECT_V1_DIR = UI_DIR.parent                   # projectV1
+ROOT = PROJECT_V1_DIR.parent                     # Repository-Wurzel
 
 # Modelle liegen ausserhalb des Codes, damit man sie ohne Deployment
 # austauschen kann: MODELS/detection/ und MODELS/classification/.
@@ -18,9 +22,9 @@ DETECTION_DIR = MODELS_DIR / "detection"
 CLASSIFICATION_DIR = MODELS_DIR / "classification"
 
 # Woher `sync_models.py` die veröffentlichten Modelle holt.
-PUBLISHED_MODELS_DIR = ROOT / "projectV1" / "models"
+PUBLISHED_MODELS_DIR = PROJECT_V1_DIR / "models"
 DETECTION_SOURCE = (
-    ROOT / "projectV1" / "backend" / "models"
+    PROJECT_V1_DIR / "backend" / "models"
     / "yolo26s_obj_det_1stRun" / "weights" / "best.pt"
 )
 

@@ -1,17 +1,17 @@
-"""Einstiegspunkt: ``streamlit run webapp/app.py``."""
+"""Einstiegspunkt: ``streamlit run projectV1/UI/app.py``."""
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
+UI_DIR = Path(__file__).resolve().parent
+if str(UI_DIR) not in sys.path:
+    sys.path.insert(0, str(UI_DIR))
 
 import streamlit as st  # noqa: E402
 
-from webapp.config import APP_ICON, APP_TITLE  # noqa: E402
+from webapp.core.config import APP_ICON, APP_TITLE  # noqa: E402
 
 st.set_page_config(
     page_title=APP_TITLE,

@@ -1,8 +1,8 @@
 """Füllt ``MODELS/`` mit den vorhandenen Modellen.
 
-    python -m webapp.sync_models          # Symlinks anlegen (Default)
-    python -m webapp.sync_models --copy   # echte Kopien statt Symlinks
-    python -m webapp.sync_models --force  # bestehende Einträge ersetzen
+    python -m webapp.core.sync_models          # Symlinks anlegen (Default)
+    python -m webapp.core.sync_models --copy   # echte Kopien statt Symlinks
+    python -m webapp.core.sync_models --force  # bestehende Einträge ersetzen
 
 Quellen:
 
