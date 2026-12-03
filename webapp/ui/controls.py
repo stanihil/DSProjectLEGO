@@ -47,6 +47,7 @@ def render(container=None) -> Selection:
 
     with container:
         st.subheader("Modelle")
+        st.caption(f"{len(det_by_key)} Detection · {len(cls_by_key)} Klassifikation · aus `MODELS/`")
         if not det_by_key and not cls_by_key:
             st.error("Keine Modelle in `MODELS/` gefunden.")
             st.code("python -m webapp.sync_models", language="bash")

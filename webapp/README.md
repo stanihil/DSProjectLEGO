@@ -28,6 +28,7 @@ python -m webapp.sync_models
 webapp/
 ├── app.py                 # Einstiegspunkt (set_page_config + layout.render)
 ├── config.py              # Pfade, Defaults
+├── image_io.py            # HEIC/TIFF/PNG → RGB (EXIF, Transparenz)
 ├── models_registry.py     # scannt MODELS/, liest Sidecar-JSONs
 ├── pipeline.py            # Detection → Crop → Klassifikation (kein Streamlit)
 ├── sync_models.py         # MODELS/ füllen (Symlinks oder Kopien)
@@ -35,6 +36,7 @@ webapp/
     ├── layout.py          # Kopfzeile, Ansichtsumschaltung, Modell-Container
     ├── controls.py        # Modellwahl + Einstellungen
     ├── common.py          # Bildquelle, Lauf, Ergebnisdarstellung
+    ├── style.py           # CSS (Karten, Pills, Metriken)
     ├── web_view.py        # Desktop: zwei Spalten
     └── mobile_view.py     # Handy: eine Spalte, Liste zuerst
 ```
@@ -72,6 +74,16 @@ print(pipeline.part_counts(result, cls.key))
 Beide Ansichten teilen sich `controls.py` und `common.py`; sie unterscheiden
 sich nur in der Anordnung. Die Auswahl bleibt beim Umschalten erhalten.
 
+### Ergebnisdarstellung
+
+- **Bild mit Boxen und Nummern**: jede Box bekommt Nummer, Teilenummer und
+  Konfidenz (`3  3010  100%`). Überlappende Labels werden automatisch nach
+  oben/unten verschoben.
+- **Teileliste**: farbige Pills (`3002 ×2`) plus Tabelle mit Anzahl, Ø- und
+  min. Konfidenz; darüber Kennzahlen (Teile, verschiedene Nummern, Ø).
+- **Ausschnitte**: jede Box als Thumbnail mit Nummer und Vorhersage.
+- **CSV**: alle Boxen mit Koordinaten und Top-1 je aktivem Modell.
+
 ## Modelle
 
 Es gibt keine fest verdrahteten Pfade: die App zeigt, was in `MODELS/` liegt.
@@ -97,6 +109,22 @@ Foto.
 | Gerät | MPS | Apple-GPU; CPU als Fallback |
 | Doppelte Boxen entfernen | an | führt überlappende/zerlegte Boxen desselben Steins zusammen |
 
+## Bildformate
+
+`image_io.py` normalisiert alles auf RGB, bevor die Pipeline es sieht:
+
+| Eingabe | Behandlung |
+|---|---|
+| HEIC / HEIF (iPhone) | über `pillow-heif`; ohne das Paket per `sips` (macOS) |
+| JPEG / PNG / WEBP / BMP / TIFF | Pillow |
+| EXIF-Drehung | wird angewendet (Handyfotos stehen sonst quer) |
+| Transparenz (RGBA/LA/P) | auf Weiss zusammengesetzt |
+| Animierte GIFs | erstes Frame |
+
+Bei einer HEIC-Datei zeigt die App „HEIC → JPG konvertiert“ und bietet das
+konvertierte JPG zum Download an. Defekte Dateien bekommen eine Meldung
+statt eines Tracebacks.
+
 ## Bekannte Grenzen
 
 - **Der Detektor ist der schwächste Teil.** Er ist auf dem Archiv-Datensatz
@@ -109,8 +137,6 @@ Foto.
 - **19 Teilenummern.** Alles andere wird auf die ähnlichste der 19 gemappt.
   Die häufigsten Verwechslungen sind Formfamilien: 3002/3003, 3623/3710,
   3666/3710.
-- **Kein HEIC.** iPhone-Fotos vor dem Upload als JPG exportieren (die
-  Kamera-Funktion im Browser liefert bereits JPG).
 - **Konfidenz ist keine Garantie.** Das Modell war schon bei falschen
   Vorhersagen über 95 % sicher; die Teileliste ist ein Vorschlag, kein
   Inventar.

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import streamlit as st
 
-from ..config import APP_ICON, APP_TITLE, MODELS_DIR
+from ..config import MODELS_DIR
 from ..models_registry import reload_models
 from ..sync_models import ensure_models
-from . import controls, mobile_view, web_view
+from . import controls, mobile_view, style, web_view
 
 VIEW_WEB = "Web"
 VIEW_MOBILE = "Mobil"
@@ -37,16 +37,24 @@ def _ensure_models() -> None:
 def _header() -> str:
     title, switch = st.columns([3, 2], vertical_alignment="center")
     with title:
-        st.markdown(f"# {APP_ICON} {APP_TITLE}")
-        st.caption("Foto → Detection → Zuschnitt → Klassifikation → Teileliste")
-    with switch:
-        choice = st.segmented_control(
-            "Ansicht",
-            [VIEW_AUTO, VIEW_WEB, VIEW_MOBILE],
-            default=VIEW_AUTO,
-            key="view_mode",
-            label_visibility="collapsed",
+        st.markdown(
+            '<div class="app-title">🧱 LEGO Teileerkennung</div>',
+            unsafe_allow_html=True,
         )
+        st.markdown(
+            '<div class="app-sub">Foto → Detection → Zuschnitt → '
+            'Klassifikation → Teileliste</div>',
+            unsafe_allow_html=True,
+        )
+    with switch:
+        with st.container(horizontal_alignment="right"):
+            choice = st.segmented_control(
+                "Ansicht",
+                [VIEW_AUTO, VIEW_WEB, VIEW_MOBILE],
+                default=VIEW_AUTO,
+                key="view_mode",
+                label_visibility="collapsed",
+            )
     choice = choice or VIEW_AUTO
     if choice == VIEW_WEB:
         return "web"
@@ -56,6 +64,7 @@ def _header() -> str:
 
 
 def render() -> None:
+    style.apply()
     _ensure_models()
     mode = _header()
 

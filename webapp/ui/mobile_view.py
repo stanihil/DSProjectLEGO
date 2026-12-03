@@ -9,26 +9,33 @@ from .controls import Selection
 
 
 def render(selection: Selection) -> None:
-    st.markdown("#### 1. Foto")
-    image, image_id = common.image_source("photo")
+    st.markdown('<div class="step">1 · Foto</div>', unsafe_allow_html=True)
+    source = common.image_source("photo")
     start = st.button(
         "Analysieren",
         type="primary",
         width="stretch",
-        disabled=image is None or not selection.classifiers,
+        disabled=source is None or not selection.classifiers,
     )
     if not selection.classifiers:
-        st.caption("Oben unter „Modelle & Einstellungen“ ein Klassifikationsmodell wählen.")
+        st.caption(
+            "Oben unter „Modelle & Einstellungen“ ein Klassifikationsmodell wählen."
+        )
 
-    result = common.resolve_result(selection, image, image_id, start)
+    result = common.resolve_result(
+        selection,
+        source.image if source else None,
+        source.id if source else "",
+        start,
+    )
     if result is None:
         st.info("Foto aufnehmen oder hochladen, dann **Analysieren**.")
         return
 
-    st.markdown("#### 2. Ergebnis")
-    common.render_annotated(result)
+    st.markdown('<div class="step">2 · Boxen</div>', unsafe_allow_html=True)
+    common.render_annotated(result, selection)
 
-    st.markdown("#### 3. Teileliste")
+    st.markdown('<div class="step">3 · Teileliste</div>', unsafe_allow_html=True)
     common.render_parts(result, selection, compact=True)
 
     with st.expander(f"Ausschnitte ({len(result.crops)})", expanded=False):

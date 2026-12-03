@@ -375,6 +375,14 @@ def annotate(image: Image.Image, crops: Sequence[CropResult],
     scale = min(canvas.width, canvas.height)
     font = _font(max(14, int(scale * 0.028)))
     line = max(2, int(scale * 0.004))
+    placed: list[tuple[int, int, int, int]] = []
+
+    def is_free(rect: tuple[int, int, int, int]) -> bool:
+        x1, y1, x2, y2 = rect
+        return not any(
+            x1 < other_x2 and x2 > other_x1 and y1 < other_y2 and y2 > other_y1
+            for other_x1, other_y1, other_x2, other_y2 in placed
+        )
 
     for crop in crops:
         colour = PALETTE[crop.index % len(PALETTE)]
@@ -388,10 +396,22 @@ def annotate(image: Image.Image, crops: Sequence[CropResult],
         left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
         pad = max(4, int(scale * 0.008))
         text_w, text_h = right - left, bottom - top
-        x = min(max(0, crop.box.x1), max(0, canvas.width - text_w - 2 * pad))
-        y = max(0, crop.box.y1 - text_h - 2 * pad)
+        badge_w, badge_h = text_w + 2 * pad, text_h + 2 * pad
+
+        x = min(max(0, crop.box.x1), max(0, canvas.width - badge_w))
+        y = max(0, crop.box.y1 - badge_h)
+        # Labels sollen sich nicht überdecken: über der Box, in der Box,
+        # darunter, sonst eine Zeile höher.
+        for candidate in (crop.box.y1 - badge_h, crop.box.y1 + pad,
+                          crop.box.y2, crop.box.y1 - 2 * badge_h):
+            candidate = max(0, min(candidate, canvas.height - badge_h))
+            if is_free((x, candidate, x + badge_w, candidate + badge_h)):
+                y = candidate
+                break
+        placed.append((x, y, x + badge_w, y + badge_h))
+
         draw.rounded_rectangle(
-            (x, y, x + text_w + 2 * pad, y + text_h + 2 * pad),
+            (x, y, x + badge_w, y + badge_h),
             radius=pad, fill=colour,
         )
         draw.text((x + pad, y + pad - top), label, font=font, fill=(255, 255, 255))

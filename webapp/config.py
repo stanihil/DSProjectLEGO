@@ -24,7 +24,9 @@ DETECTION_SOURCE = (
     / "yolo26s_obj_det_1stRun" / "weights" / "best.pt"
 )
 
-UPLOAD_TYPES = ["jpg", "jpeg", "png", "webp", "bmp"]
+UPLOAD_TYPES = [
+    "jpg", "jpeg", "png", "webp", "bmp", "tif", "tiff", "heic", "heif",
+]
 
 # Defaults der Pipeline. Die Oberfläche kann sie überschreiben.
 DET_CONF = 0.25
