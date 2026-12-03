@@ -20,8 +20,12 @@ projectV1/dataset/classification_smoke/
 projectV1/dataset/cls_fast/
 projectV1/dataset/cls_clean/
 projectV1/classification/data/
+projectV1/classification/data_mixed/
 multi_lego_yolo/
 cuttet_multi_lego_yolo/
+
+# output of backend/object_detection/test.py
+projectV1/backend/object_detection/bild*.jpg
 
 projectV1/rebrickable_apikey.txt
 
