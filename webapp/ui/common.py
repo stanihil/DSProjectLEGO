@@ -91,7 +91,6 @@ def _signature(selection: Selection, image_id: str) -> tuple:
         settings.crop_margin,
         settings.device,
         settings.max_det,
-        settings.dedupe,
     )
 
 
@@ -132,33 +131,49 @@ def primary_model(selection: Selection) -> ModelSpec | None:
 
 def render_annotated(result: PipelineResult, selection: Selection) -> None:
     primary = primary_model(selection)
-    show_labels = st.toggle(
-        "Klassen im Bild zeigen",
-        value=True,
-        key="show_labels",
-        help="Aus = nur die farbigen Rahmen, ohne Nummer und Teilenummer.",
-    )
-    if show_labels:
+    label_col, confidence_col = st.columns(2)
+    with label_col:
+        show_labels = st.toggle(
+            "Klassen im Bild zeigen",
+            value=True,
+            key="show_labels",
+            help="Aus = nur die farbigen Rahmen, ohne Nummer und Teilenummer.",
+        )
+    with confidence_col:
+        show_confidence = st.toggle(
+            "Konfidenz im Bild zeigen",
+            value=True,
+            key="show_confidence",
+            disabled=not show_labels or primary is None,
+            help="Blendet nur die Prozentangabe in den Labels aus. "
+                 "Teilenummer und Box bleiben sichtbar.",
+        )
+
+    if show_labels and show_confidence:
         image = result.annotated
     else:
         image = pipeline.annotate(
             result.image, result.crops,
             primary.key if primary else None,
-            show_labels=False,
+            show_labels=show_labels,
+            show_confidence=show_confidence,
         )
     st.image(image, width="stretch")
 
-    label = f"Beschriftung: {short_label(primary)}" if primary else "ohne Klassifikation"
     if not show_labels:
         label = "nur Rahmen"
+    elif primary is None:
+        label = "ohne Klassifikation"
+    else:
+        label = f"Beschriftung: {short_label(primary)}"
+        if not show_confidence:
+            label += " (ohne Konfidenz)"
     timings = result.timings
-    removed = int(timings.get("duplicates_removed", 0))
-    extra = f" · {removed} Doppelte entfernt" if removed else ""
     boxes = f"{timings['boxes']:.0f} Boxen"
     if show_labels:
         boxes += " mit Nummern"
     st.caption(
-        f"{boxes}{extra} · {label} · "
+        f"{boxes} · {label} · "
         f"{timings['detect_ms'] / 1000:.2f} s Detection, "
         f"{timings['classify_ms'] / 1000:.2f} s Klassifikation"
     )

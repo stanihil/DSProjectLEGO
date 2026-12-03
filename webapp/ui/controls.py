@@ -99,12 +99,6 @@ def render(container=None) -> Selection:
                 "Gerät", _device_options(), key="device",
                 help="MPS = Apple-GPU. CPU ist langsamer, aber immer verfügbar.",
             )
-            dedupe = st.toggle(
-                "Doppelte Boxen entfernen", value=True, key="dedupe",
-                help="Der Detektor liefert auf Einzelsteinen manchmal zwei "
-                     "überlappende Boxen. Ohne diesen Schritt zählt die "
-                     "Teileliste den Stein doppelt.",
-            )
 
         with st.expander("Modell-Details", expanded=False):
             selected = [det_by_key[det_key]] if det_key in det_by_key else []
@@ -131,6 +125,5 @@ def render(container=None) -> Selection:
             det_conf=conf,
             crop_margin=margin,
             device=device,
-            dedupe=dedupe,
         ),
     )

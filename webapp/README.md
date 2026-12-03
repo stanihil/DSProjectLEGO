@@ -80,8 +80,9 @@ sich nur in der Anordnung. Die Auswahl bleibt beim Umschalten erhalten.
   Konfidenz (`3  3010  100%`). Überlappende Labels werden automatisch nach
   oben/unten verschoben.
 - **Beschriftung an/aus**: Der Schalter „Klassen im Bild zeigen“ blendet die
-  Text-Badges aus; die farbigen Rahmen bleiben stehen. Das ist eine reine
-  Anzeigeoption – die Pipeline läuft dafür nicht erneut.
+  Text-Badges aus; die farbigen Rahmen bleiben stehen. „Konfidenz im Bild
+  zeigen“ entfernt nur die Prozentangabe – Nummer und Teilenummer bleiben.
+  Beides ist eine reine Anzeigeoption, die Pipeline läuft dafür nicht erneut.
 - **Teileliste**: farbige Pills (`3002 ×2`) plus Tabelle mit Anzahl, Ø- und
   min. Konfidenz; darüber Kennzahlen (Teile, verschiedene Nummern, Ø).
 - **Ausschnitte**: zwei umschaltbare Ansichten.
@@ -113,7 +114,10 @@ Foto.
 | Detection-Konfidenz | 0,25 | höher = weniger Boxen, aber sicherere |
 | Rand um die Box | 0,10 | wie viel Umgebung der Crop mitnimmt (Training: 0,06) |
 | Gerät | MPS | Apple-GPU; CPU als Fallback |
-| Doppelte Boxen entfernen | an | führt überlappende/zerlegte Boxen desselben Steins zusammen |
+
+Die Pipeline gibt die Detektionsboxen **unverändert** weiter: kein
+Zusammenlegen, Löschen oder Hinzufügen. Die Teileliste zählt damit genau die
+Boxen, die das Modell liefert.
 
 ## Bildformate
 
@@ -135,11 +139,12 @@ statt eines Tracebacks.
 
 - **Der Detektor ist der schwächste Teil.** Er ist auf dem Archiv-Datensatz
   mit hellem Hintergrund trainiert (mAP50 0,99 dort). Auf Handyfotos mit
-  Holz-/Tischhintergrund findet er nicht jeden Stein und zerlegt
-  Einzelsteine gelegentlich in zwei Boxen. Die De-Duplikation fängt den
-  zweiten Fall heuristisch ab (zwei gleich breite, überlappende Boxen werden
-  vereinigt) – bei stark überlappenden Steinen kann das auch echte Teile
-  zusammenlegen. Abschaltbar in den Einstellungen.
+  Holz-/Tischhintergrund findet er nicht jeden Stein, zerlegt Einzelsteine
+  gelegentlich in zwei Boxen oder liefert eine Box, die mehrere Teile
+  umfasst. Die App korrigiert das **nicht** per Nachbearbeitung – sie zeigt
+  die rohen Boxen. Gegen zu grosse Boxen hilft nur ein besserer Detektor
+  bzw. ein passenderes Trainingsset, nicht das Zusammenlegen oder Löschen
+  von Boxen.
 - **19 Teilenummern.** Alles andere wird auf die ähnlichste der 19 gemappt.
   Die häufigsten Verwechslungen sind Formfamilien: 3002/3003, 3623/3710,
   3666/3710.

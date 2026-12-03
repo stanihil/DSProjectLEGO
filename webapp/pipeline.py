@@ -39,9 +39,6 @@ class PipelineSettings:
     max_det: int = MAX_DETECTIONS
     cls_batch: int = CLS_BATCH
     device: str = "cpu"
-    dedupe: bool = True
-    dedupe_iou: float = 0.5
-    dedupe_ios: float = 0.75
 
 
 @dataclass
@@ -141,72 +138,6 @@ def detect(model: Any, image: Image.Image, settings: PipelineSettings) -> list[B
     return boxes
 
 
-def _intersection(a: Box, b: Box) -> float:
-    width = max(0, min(a.x2, b.x2) - max(a.x1, b.x1))
-    height = max(0, min(a.y2, b.y2) - max(a.y1, b.y1))
-    return float(width * height)
-
-
-def _iou(a: Box, b: Box) -> float:
-    inter = _intersection(a, b)
-    union = a.width * a.height + b.width * b.height - inter
-    return inter / union if union > 0 else 0.0
-
-
-def _ios(a: Box, b: Box) -> float:
-    """Intersection over smaller area – fängt Boxen, die ineinander liegen."""
-    smaller = min(a.width * a.height, b.width * b.height)
-    return _intersection(a, b) / smaller if smaller > 0 else 0.0
-
-
-def deduplicate(boxes: Sequence[Box], iou_thr: float, ios_thr: float,
-                merge_ratio: float = 1.75, width_tol: float = 0.2) -> list[Box]:
-    """Doppelte Detektionen desselben Steins zusammenfassen.
-
-    Der Detektor liefert auf Einzelsteinen gelegentlich zwei Boxen. Zwei
-    Fälle: die eine liegt in der anderen (IoS), oder der Stein wird in zwei
-    Hälften zerlegt (zwei gleich breite, überlappende Boxen, deren Vereinigung
-    kaum grösser ist als die grössere). Behalten wird die sichere Box, im
-    zweiten Fall die Vereinigung beider.
-    """
-    kept: list[Box] = []
-    for box in sorted(boxes, key=lambda b: -b.score):
-        if any(_iou(box, other) >= iou_thr or _ios(box, other) >= ios_thr
-               for other in kept):
-            continue
-        merged = False
-        for index, other in enumerate(kept):
-            if _same_object(box, other, merge_ratio, width_tol):
-                kept[index] = _union(box, other)
-                merged = True
-                break
-        if not merged:
-            kept.append(box)
-    return kept
-
-
-def _same_object(a: Box, b: Box, merge_ratio: float, width_tol: float) -> bool:
-    """Zwei überlappende, gleich breite Boxen, die zusammen ein Teil sind."""
-    intersection = _intersection(a, b)
-    if intersection <= 0:
-        return False
-    smaller = min(a.width * a.height, b.width * b.height)
-    if smaller <= 0 or intersection / smaller < 0.05:
-        return False
-    if min(a.width, b.width) / max(a.width, b.width) < 1 - width_tol:
-        return False
-    union_area = a.width * a.height + b.width * b.height - intersection
-    return union_area <= merge_ratio * max(a.width * a.height, b.width * b.height)
-
-
-def _union(a: Box, b: Box) -> Box:
-    return Box(
-        min(a.x1, b.x1), min(a.y1, b.y1),
-        max(a.x2, b.x2), max(a.y2, b.y2),
-        max(a.score, b.score), a.label or b.label,
-    )
-
-
 def crop_box(image: Image.Image, box: Box, margin: float) -> Image.Image:
     """Box mit relativem Rand ausschneiden (wie beim Training)."""
     mx = int(box.width * margin)
@@ -256,13 +187,8 @@ def run(
     """Komplette Pipeline. ``detector=None`` klassifiziert das ganze Bild."""
     started = time.perf_counter()
 
-    removed = 0
     if detector is not None:
         boxes = detect(detector, image, settings)
-        if settings.dedupe:
-            unique = deduplicate(boxes, settings.dedupe_iou, settings.dedupe_ios)
-            removed = len(boxes) - len(unique)
-            boxes = sorted(unique, key=lambda b: (-b.width * b.height, b.y1, b.x1))
     else:
         boxes = [Box(0, 0, image.width, image.height, 1.0, "ganzes Bild")]
     detect_done = time.perf_counter()
@@ -292,7 +218,6 @@ def run(
             "classify_ms": (classify_done - detect_done) * 1000,
             "total_ms": (classify_done - started) * 1000,
             "boxes": len(crops),
-            "duplicates_removed": removed,
         },
     )
 
@@ -368,12 +293,13 @@ def _font(size: int) -> ImageFont.ImageFont:
 
 
 def annotate(image: Image.Image, crops: Sequence[CropResult],
-             primary_model: str | None, show_labels: bool = True) -> Image.Image:
+             primary_model: str | None, show_labels: bool = True,
+             show_confidence: bool = True) -> Image.Image:
     """Boxen zeichnen, optional mit Nummer, Teilenummer und Konfidenz.
 
     ``show_labels=False`` lässt nur die farbigen Rahmen stehen – nützlich,
-    wenn man das Originalbild ohne Text beurteilen will. Die Rahmenfarbe
-    bleibt dieselbe wie in der Teileliste.
+    wenn man das Originalbild ohne Text beurteilen will. ``show_confidence``
+    blendet nur die Prozentangabe aus, Nummer und Teilenummer bleiben.
     """
     canvas = image.convert("RGB").copy()
     draw = ImageDraw.Draw(canvas)
@@ -398,7 +324,9 @@ def annotate(image: Image.Image, crops: Sequence[CropResult],
         hit = crop.hits.get(primary_model) if primary_model else None
         label = f"{crop.index + 1}"
         if hit is not None:
-            label = f"{crop.index + 1}  {hit.part}  {hit.confidence:.0%}"
+            label = f"{crop.index + 1}  {hit.part}"
+            if show_confidence:
+                label += f"  {hit.confidence:.0%}"
 
         left, top, right, bottom = draw.textbbox((0, 0), label, font=font)
         pad = max(4, int(scale * 0.008))
