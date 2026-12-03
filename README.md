@@ -108,14 +108,25 @@ The prototype should allow a user to provide an image and receive interpretable 
 The planned interface is a lightweight web application, for example Streamlit.
 
 **Current implementation:** [`webapp/`](webapp/README.md) is a modular
-Streamlit app with separate desktop and mobile layouts. It takes a photo
-(upload or camera), runs detection → box cropping → classification, and lists
-the detected part numbers with quantities and confidence. Models are picked
-from [`MODELS/`](MODELS/README.md); no path is hard-coded.
+Streamlit app. It chooses the desktop or mobile layout automatically from the
+user agent, takes a photo (upload or camera), runs detection → box cropping →
+classification, and lists the detected part numbers with quantities and
+confidence. Models are picked from [`MODELS/`](MODELS/README.md); no path is
+hard-coded.
+
+```bash
+./run_app.sh              # HTTP, reachable in the local network
+./run_app.sh --https      # HTTPS for the iPhone live camera (mkcert)
+```
+
+Or directly:
 
 ```bash
 streamlit run webapp/app.py
 ```
+
+The camera API requires HTTPS (or localhost); over plain HTTP the "take
+photo" option falls back to the iPhone file dialog with "Take Photo".
 
 ## Technology and Documentation
 

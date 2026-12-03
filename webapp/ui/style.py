@@ -6,7 +6,17 @@ import streamlit as st
 
 CSS = """
 <style>
-  .block-container { padding-top: 1.4rem; padding-bottom: 3rem; max-width: 1280px; }
+  /* Streamlits eigene Leiste ausblenden – sie überlagert sonst den Titel. */
+  [data-testid="stHeader"],
+  [data-testid="stToolbar"],
+  [data-testid="stDecoration"],
+  [data-testid="stStatusWidget"],
+  #MainMenu,
+  footer {
+    display: none !important;
+  }
+
+  .block-container { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1280px; }
   [data-testid="stSidebar"] .block-container { padding-top: 1rem; }
 
   .app-title { font-size: 2.05rem; font-weight: 750; letter-spacing: -0.035em;

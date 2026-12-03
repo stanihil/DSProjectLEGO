@@ -11,6 +11,9 @@ runs/
 # Local operating-system files
 .DS_Store
 
+# Lokale HTTPS-Zertifikate (run_app.sh --https)
+.cert/
+
 #dataset
 .datasets/
 projectV1/dataset/object_det/*

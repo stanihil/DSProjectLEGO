@@ -15,6 +15,14 @@ source .venv/bin/activate
 streamlit run webapp/app.py
 ```
 
+Oder mit dem Skript, das auch die Netzwerk-Adresse fürs Handy anzeigt:
+
+```bash
+./run_app.sh                 # HTTP, im WLAN erreichbar
+./run_app.sh --https         # HTTPS mit mkcert (Live-Kamera auf dem iPhone)
+./run_app.sh --tunnel        # HTTPS über cloudflared, ohne Zertifikat
+```
+
 Beim ersten Start wird `MODELS/` automatisch gefüllt, falls der Ordner leer
 ist. Sonst:
 
@@ -33,7 +41,7 @@ webapp/
 ├── pipeline.py            # Detection → Crop → Klassifikation (kein Streamlit)
 ├── sync_models.py         # MODELS/ füllen (Symlinks oder Kopien)
 └── ui/
-    ├── layout.py          # Kopfzeile, Ansichtsumschaltung, Modell-Container
+    ├── layout.py          # Kopfzeile, automatische Ansicht, Modell-Container
     ├── controls.py        # Modellwahl + Einstellungen
     ├── common.py          # Bildquelle, Lauf, Ergebnisdarstellung
     ├── style.py           # CSS (Karten, Pills, Metriken)
@@ -62,17 +70,20 @@ result = pipeline.run(
 print(pipeline.part_counts(result, cls.key))
 ```
 
-## Die zwei Ansichten
+## Automatische Ansichten
+
+Es gibt **keine manuelle Umschaltung**. Der User-Agent (bzw.
+`sec-ch-ua-mobile`) entscheidet:
 
 | | Web | Mobil |
 |---|---|---|
-| Umschaltung | „Automatisch“ erkennt den User-Agent, sonst manuell oben rechts | |
+| Erkennung | automatisch | automatisch (iPhone, iPad, Android, `mobile`) |
 | Layout | Bild links, Ergebnis rechts, Ausschnitte in 4 Spalten | eine Spalte, Teileliste direkt unter dem Bild |
 | Modelle | Sidebar dauerhaft sichtbar | eingeklappter Expander „Modelle & Einstellungen“ |
 | Ausschnitte | offen | eingeklappt, 2 Spalten |
 
 Beide Ansichten teilen sich `controls.py` und `common.py`; sie unterscheiden
-sich nur in der Anordnung. Die Auswahl bleibt beim Umschalten erhalten.
+sich nur in der Anordnung.
 
 ### Ergebnisdarstellung
 
@@ -134,6 +145,29 @@ Boxen, die das Modell liefert.
 Bei einer HEIC-Datei zeigt die App „HEIC → JPG konvertiert“ und bietet das
 konvertierte JPG zum Download an. Defekte Dateien bekommen eine Meldung
 statt eines Tracebacks.
+
+## Kamera auf dem iPhone
+
+`st.camera_input` nutzt `getUserMedia`. Chrome und Safari erlauben das nur in
+einem **sicheren Kontext**: HTTPS oder `localhost`. Öffnest du die App über
+`http://172.x.x.x:8501`, fragt der Browser deshalb gar nicht nach der
+Kamera-Berechtigung.
+
+Zwei Wege:
+
+1. **Ohne HTTPS (sofort nutzbar):** „Aufnehmen“ öffnet auf dem iPhone den
+   Datei-Dialog. Dort **„Foto aufnehmen“** wählen – das ist die native
+   iPhone-Kamera und braucht keine Browser-Berechtigung.
+2. **Live-Kamera:** App über HTTPS starten.
+   - `./run_app.sh --https` erzeugt mit `mkcert` ein lokales Zertifikat.
+     Die mkcert-Root-CA muss einmal auf dem iPhone installiert und unter
+     *Einstellungen → Allgemein → Info → Zertifikatseinstellungen* als
+     vertrauenswürdig markiert werden.
+   - `./run_app.sh --tunnel` startet `cloudflared` und gibt eine öffentliche
+     HTTPS-URL aus; dort funktioniert die Live-Kamera ohne Zertifikat.
+
+Voraussetzungen: `brew install mkcert` (danach `mkcert -install`) bzw.
+`brew install cloudflared`.
 
 ## Bekannte Grenzen
 

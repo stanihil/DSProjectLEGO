@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import html
 from dataclasses import dataclass
+from urllib.parse import urlparse
 
 import streamlit as st
 from PIL import Image
@@ -40,6 +41,28 @@ def short_label(spec: ModelSpec) -> str:
     return str(spec.meta.get("dataset") or spec.stem)
 
 
+def _secure_context() -> bool:
+    """Kamera (getUserMedia) ist nur über HTTPS oder localhost erlaubt.
+
+    Über ``http://172.x.x.x`` fragt Chrome auf dem iPhone gar nicht erst nach
+    der Berechtigung. Dann nutzt die App den Datei-Dialog, der die native
+    iPhone-Kamera öffnet.
+    """
+    try:
+        headers = st.context.headers
+        if (headers.get("x-forwarded-proto") or "").lower() == "https":
+            return True
+        url = st.context.url
+    except Exception:
+        return True
+    if not url:
+        return True
+    parsed = urlparse(str(url))
+    if parsed.scheme == "https":
+        return True
+    return (parsed.hostname or "").lower() in {"localhost", "127.0.0.1", "::1"}
+
+
 def image_source(prefix: str) -> LoadedImage | None:
     """Kamera oder Datei. Konvertiert HEIC/TIFF/PNG nach RGB."""
     method = st.radio(
@@ -50,7 +73,22 @@ def image_source(prefix: str) -> LoadedImage | None:
         label_visibility="collapsed",
     )
     if method.startswith("📷"):
-        upload = st.camera_input("Foto aufnehmen", key=f"{prefix}_camera")
+        if _secure_context():
+            upload = st.camera_input("Foto aufnehmen", key=f"{prefix}_camera")
+        else:
+            upload = st.file_uploader(
+                "Foto aufnehmen",
+                type=UPLOAD_TYPES,
+                key=f"{prefix}_camera_file",
+                help="Öffnet den iPhone-Datei-Dialog. Dort „Foto aufnehmen“ "
+                     "wählen – das ist die native Kamera.",
+            )
+            st.caption(
+                "Live-Kamera ist über HTTP gesperrt (Browser-Regel). "
+                "„Foto aufnehmen“ im Datei-Dialog nutzt die iPhone-Kamera "
+                "ohne Berechtigungsabfrage. Für die Live-Vorschau die App "
+                "über HTTPS starten."
+            )
     else:
         upload = st.file_uploader(
             "Bild hochladen", type=UPLOAD_TYPES, key=f"{prefix}_upload")
