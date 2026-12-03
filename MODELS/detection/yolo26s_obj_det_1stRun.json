@@ -1,0 +1,18 @@
+{
+  "task": "detect",
+  "dataset": "lego-archive-1klasse",
+  "arch": "yolo26s",
+  "imgsz": 640,
+  "class_count": 1,
+  "classes": [
+    "lego_brick"
+  ],
+  "notes": "Detektor für einzelne Steine (1 Klasse). Training auf dem Archiv-Datensatz mit hellem Hintergrund; auf Handyfotos ist mit deutlich weniger Treffern zu rechnen.",
+  "file": "yolo26s_obj_det_1stRun.pt",
+  "metrics": {
+    "map50": 0.9948,
+    "map50_95": 0.9564
+  },
+  "source": "projectV1/backend/models/yolo26s_obj_det_1stRun/weights/best.pt",
+  "published_at": "2026-11-16T23:57:39+00:00"
+}
