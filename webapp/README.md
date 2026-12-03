@@ -79,9 +79,15 @@ sich nur in der Anordnung. Die Auswahl bleibt beim Umschalten erhalten.
 - **Bild mit Boxen und Nummern**: jede Box bekommt Nummer, Teilenummer und
   Konfidenz (`3  3010  100%`). Überlappende Labels werden automatisch nach
   oben/unten verschoben.
+- **Beschriftung an/aus**: Der Schalter „Klassen im Bild zeigen“ blendet die
+  Text-Badges aus; die farbigen Rahmen bleiben stehen. Das ist eine reine
+  Anzeigeoption – die Pipeline läuft dafür nicht erneut.
 - **Teileliste**: farbige Pills (`3002 ×2`) plus Tabelle mit Anzahl, Ø- und
   min. Konfidenz; darüber Kennzahlen (Teile, verschiedene Nummern, Ø).
-- **Ausschnitte**: jede Box als Thumbnail mit Nummer und Vorhersage.
+- **Ausschnitte**: zwei umschaltbare Ansichten.
+  - *Raster*: alle Thumbnails nebeneinander, jeweils mit Nummer und Vorhersage.
+  - *Einzeln*: ein Ausschnitt gross, mit ◀/▶ und Auswahlliste. Rechts stehen
+    für jedes aktive Modell die Klasse, die Konfidenz und die Top-5.
 - **CSV**: alle Boxen mit Koordinaten und Top-1 je aktivem Modell.
 
 ## Modelle

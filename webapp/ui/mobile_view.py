@@ -39,6 +39,6 @@ def render(selection: Selection) -> None:
     common.render_parts(result, selection, compact=True)
 
     with st.expander(f"Ausschnitte ({len(result.crops)})", expanded=False):
-        common.render_crops(result, selection, columns=2)
+        common.render_crops_section(result, selection, columns=2)
 
     common.render_details(result, selection)

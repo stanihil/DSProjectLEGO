@@ -126,15 +126,39 @@ def resolve_result(selection: Selection, image: Image.Image | None,
 # Darstellung
 # --------------------------------------------------------------------------
 
+def primary_model(selection: Selection) -> ModelSpec | None:
+    return selection.classifiers[0] if selection.classifiers else None
+
+
 def render_annotated(result: PipelineResult, selection: Selection) -> None:
-    st.image(result.annotated, width="stretch")
-    primary = selection.classifiers[0] if selection.classifiers else None
+    primary = primary_model(selection)
+    show_labels = st.toggle(
+        "Klassen im Bild zeigen",
+        value=True,
+        key="show_labels",
+        help="Aus = nur die farbigen Rahmen, ohne Nummer und Teilenummer.",
+    )
+    if show_labels:
+        image = result.annotated
+    else:
+        image = pipeline.annotate(
+            result.image, result.crops,
+            primary.key if primary else None,
+            show_labels=False,
+        )
+    st.image(image, width="stretch")
+
     label = f"Beschriftung: {short_label(primary)}" if primary else "ohne Klassifikation"
+    if not show_labels:
+        label = "nur Rahmen"
     timings = result.timings
     removed = int(timings.get("duplicates_removed", 0))
     extra = f" · {removed} Doppelte entfernt" if removed else ""
+    boxes = f"{timings['boxes']:.0f} Boxen"
+    if show_labels:
+        boxes += " mit Nummern"
     st.caption(
-        f"{timings['boxes']:.0f} Boxen mit Nummern{extra} · {label} · "
+        f"{boxes}{extra} · {label} · "
         f"{timings['detect_ms'] / 1000:.2f} s Detection, "
         f"{timings['classify_ms'] / 1000:.2f} s Klassifikation"
     )
@@ -204,7 +228,7 @@ def render_parts(result: PipelineResult, selection: Selection, compact: bool = F
 
 def render_crops(result: PipelineResult, selection: Selection,
                  columns: int = 4, limit: int = 24) -> None:
-    primary = selection.classifiers[0] if selection.classifiers else None
+    primary = primary_model(selection)
     crops = result.crops[:limit]
     for offset in range(0, len(crops), columns):
         cols = st.columns(columns)
@@ -218,6 +242,117 @@ def render_crops(result: PipelineResult, selection: Selection,
                 st.caption(caption)
     if len(result.crops) > limit:
         st.caption(f"… und {len(result.crops) - limit} weitere (siehe Tabelle).")
+
+
+def _step_crop(delta: int, total: int, key: str) -> None:
+    """Callback der Vor/Zurück-Knöpfe; läuft vor dem nächsten Rerun."""
+    st.session_state[key] = (st.session_state.get(key, 0) + delta) % total
+
+
+def render_crop_detail(result: PipelineResult, selection: Selection) -> None:
+    """Ein Ausschnitt gross, mit den Klassen aller aktiven Modelle."""
+    total = len(result.crops)
+    if total == 0:
+        st.info("Keine Ausschnitte.")
+        return
+
+    primary = primary_model(selection)
+    key = "crop_pos"
+    position = st.session_state.get(key, 0)
+    if not isinstance(position, int) or not 0 <= position < total:
+        position = 0
+    st.session_state[key] = position
+
+    def label(index: int) -> str:
+        crop = result.crops[index]
+        hit = crop.hits.get(primary.key) if primary else None
+        if hit is None:
+            return f"#{index + 1}"
+        return f"#{index + 1} · {hit.part} · {hit.confidence:.0%}"
+
+    previous, picker, following = st.columns([1, 8, 1], vertical_alignment="bottom")
+    with previous:
+        st.button(
+            "◀", key="crop_previous", width="stretch", disabled=total <= 1,
+            on_click=_step_crop, args=(-1, total, key),
+            help="Vorheriger Ausschnitt",
+        )
+    with following:
+        st.button(
+            "▶", key="crop_next", width="stretch", disabled=total <= 1,
+            on_click=_step_crop, args=(1, total, key),
+            help="Nächster Ausschnitt",
+        )
+    with picker:
+        chosen = st.selectbox(
+            "Ausschnitt",
+            list(range(total)),
+            index=position,
+            format_func=label,
+            label_visibility="collapsed",
+        )
+    if chosen != position:
+        st.session_state[key] = chosen
+
+    crop = result.crops[chosen]
+    image_col, info_col = st.columns([3, 2], gap="large")
+
+    with image_col:
+        with st.container(border=True):
+            st.image(crop.image, width="stretch")
+            st.caption(
+                f"#{chosen + 1} · Ausschnitt {crop.image.width} × {crop.image.height} px · "
+                f"Detection {crop.box.score:.0%} · Box "
+                f"({crop.box.x1}, {crop.box.y1})–({crop.box.x2}, {crop.box.y2})"
+            )
+
+    with info_col:
+        if not selection.classifiers:
+            st.info("Kein Klassifikationsmodell aktiv.")
+            return
+        tabs = st.tabs([short_label(spec) for spec in selection.classifiers])
+        for tab, spec in zip(tabs, selection.classifiers):
+            hit = crop.hits.get(spec.key)
+            with tab:
+                if hit is None:
+                    st.caption("Keine Vorhersage für dieses Modell.")
+                    continue
+                st.markdown(f"### {hit.part}")
+                st.progress(
+                    min(1.0, hit.confidence),
+                    text=f"Konfidenz {hit.confidence:.0%}",
+                )
+                if len(hit.top5) > 1:
+                    st.dataframe(
+                        [
+                            {"Teilenummer": part, "Konfidenz": f"{conf:.0%}"}
+                            for part, conf in hit.top5
+                        ],
+                        hide_index=True,
+                        width="stretch",
+                        height=min(210, 38 + 35 * len(hit.top5)),
+                    )
+
+
+def render_crops_section(result: PipelineResult, selection: Selection,
+                         columns: int = 4, limit: int = 24) -> None:
+    """Raster oder Einzelansicht – umschaltbar, Auswahl bleibt erhalten."""
+    if not result.crops:
+        st.info("Keine Ausschnitte.")
+        return
+    mode = st.segmented_control(
+        "Ausschnitt-Ansicht",
+        ["Raster", "Einzeln"],
+        default="Raster",
+        key="crop_view",
+        label_visibility="collapsed",
+        help="Raster zeigt alle Ausschnitte nebeneinander, Einzeln einen "
+             "gross mit den Klassen aller aktiven Modelle.",
+    )
+    if (mode or "Raster") == "Einzeln":
+        render_crop_detail(result, selection)
+    else:
+        render_crops(result, selection, columns=columns, limit=limit)
 
 
 def render_details(result: PipelineResult, selection: Selection) -> None:

@@ -59,5 +59,5 @@ def render(selection: Selection) -> None:
     if result is not None:
         st.divider()
         st.subheader("Ausschnitte")
-        common.render_crops(result, selection, columns=4)
+        common.render_crops_section(result, selection, columns=4)
         common.render_details(result, selection)

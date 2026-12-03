@@ -368,8 +368,13 @@ def _font(size: int) -> ImageFont.ImageFont:
 
 
 def annotate(image: Image.Image, crops: Sequence[CropResult],
-             primary_model: str | None) -> Image.Image:
-    """Boxen mit Nummer, Teilenummer und Konfidenz beschriften."""
+             primary_model: str | None, show_labels: bool = True) -> Image.Image:
+    """Boxen zeichnen, optional mit Nummer, Teilenummer und Konfidenz.
+
+    ``show_labels=False`` lässt nur die farbigen Rahmen stehen – nützlich,
+    wenn man das Originalbild ohne Text beurteilen will. Die Rahmenfarbe
+    bleibt dieselbe wie in der Teileliste.
+    """
     canvas = image.convert("RGB").copy()
     draw = ImageDraw.Draw(canvas)
     scale = min(canvas.width, canvas.height)
@@ -387,6 +392,8 @@ def annotate(image: Image.Image, crops: Sequence[CropResult],
     for crop in crops:
         colour = PALETTE[crop.index % len(PALETTE)]
         draw.rectangle(crop.box.as_tuple(), outline=colour, width=line)
+        if not show_labels:
+            continue
 
         hit = crop.hits.get(primary_model) if primary_model else None
         label = f"{crop.index + 1}"
