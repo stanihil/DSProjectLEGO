@@ -18,6 +18,19 @@ mehrere Crops liefert):
         --group-by-source --repeats 1 \
         --out projectV1/classification/data_merged --force
 
+Fremddaten nur für unsere Klassen, gedeckelt:
+
+    python projectV1/classification/build_dataset.py \
+        --source Legosteine_comp --source cuttet_multi_lego_yolo \
+        --source ".datasets/05 - dataset/photos" \
+        --class-from Legosteine_comp --max-per-class 200 \
+        --group-by-source --repeats 1 \
+        --out projectV1/classification/data_mixed --force
+
+``--class-from`` nimmt nur Klassen, die im angegebenen Ordner als
+Unterordner liegen; ``--max-per-class`` deckelt jede Quelle einzeln
+(damit grosse Fremddatensätze die eigenen Bilder nicht verdraengen).
+
 Ergebnis:
 
     data/
@@ -63,13 +76,23 @@ def crop_box(img: Image.Image, box: tuple[float, float, float, float], margin: f
     return img.crop((left, top, right, bottom))
 
 
-def collect_samples(class_dir: Path, margin: float) -> list[dict]:
-    """Ein Sample pro YOLO-Box; ohne Box das ganze Bild."""
+def collect_samples(class_dir: Path, margin: float, limit: int = 0,
+                    rng: random.Random | None = None) -> list[dict]:
+    """Ein Sample pro YOLO-Box; ohne Box das ganze Bild.
+
+    Gespeichert werden Pfad und Box, nicht die Pixel - bei ein paar tausend
+    Fremdbildern waeren sonst mehrere GB gleichzeitig im RAM.
+    """
+    paths = sorted(p for p in class_dir.iterdir() if p.suffix.lower() in IMAGE_EXT)
+    if limit and len(paths) > limit:
+        paths = (rng or random).sample(paths, limit)
+
     samples: list[dict] = []
-    for image_path in sorted(p for p in class_dir.iterdir() if p.suffix.lower() in IMAGE_EXT):
+    for image_path in paths:
         txt_path = image_path.with_suffix(".txt")
         try:
-            img = Image.open(image_path).convert("RGB")
+            with Image.open(image_path) as img:
+                width, height = img.size
         except Exception:
             continue
 
@@ -81,28 +104,39 @@ def collect_samples(class_dir: Path, margin: float) -> list[dict]:
                     continue
                 _, cx, cy, bw, bh = (float(value) for value in parts[:5])
                 boxes.append((
-                    (cx - bw / 2) * img.width,
-                    (cy - bh / 2) * img.height,
-                    (cx + bw / 2) * img.width,
-                    (cy + bh / 2) * img.height,
+                    (cx - bw / 2) * width,
+                    (cy - bh / 2) * height,
+                    (cx + bw / 2) * width,
+                    (cy + bh / 2) * height,
                 ))
 
         if not boxes:
             samples.append({
                 "name": f"full_{image_path.stem}",
-                "image": img.copy(),
+                "path": image_path,
+                "box": None,
                 "source": str(image_path),
                 "kind": "full",
             })
         for index, box in enumerate(boxes):
             samples.append({
                 "name": f"crop_{image_path.stem}_{index}",
-                "image": crop_box(img, box, margin).copy(),
+                "path": image_path,
+                "box": box,
                 "source": str(image_path),
                 "kind": "crop",
             })
-        img.close()
     return samples
+
+
+def write_sample(sample: dict, dst: Path, margin: float) -> None:
+    with Image.open(sample["path"]) as img:
+        img = img.convert("RGB")
+        out = crop_box(img, sample["box"], margin) if sample["box"] else img
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        out.save(dst, quality=95)
+        if out is not img:
+            out.close()
 
 
 def split_samples(
@@ -249,6 +283,10 @@ def main() -> int:
     ap.add_argument("--repeats", type=int, default=3, help="Oversampling der Trainingsbilder")
     ap.add_argument("--group-by-source", action="store_true",
                     help="Split nach Quellfoto statt nach Einzelbild")
+    ap.add_argument("--class-from", type=Path, default=None,
+                    help="Nur Klassen, die in diesem Ordner als Unterordner liegen")
+    ap.add_argument("--max-per-class", type=int, default=0,
+                    help="Pro Quelle und Klasse hoechstens N Bilder (0 = alle)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
@@ -265,13 +303,21 @@ def main() -> int:
         shutil.rmtree(args.out)
 
     samples_by_class: dict[str, list[dict]] = {}
+    allowed = None
+    if args.class_from:
+        allowed = {p.name for p in args.class_from.iterdir() if p.is_dir()}
+        print(f"Klassenfilter: {len(allowed)} Ordner aus {args.class_from}")
+
     for source in sources:
         for class_dir in sorted(p for p in source.iterdir() if p.is_dir()):
+            if allowed is not None and class_dir.name not in allowed:
+                continue
             images = [f for f in class_dir.iterdir() if f.suffix.lower() in IMAGE_EXT]
             if not images:
                 continue
             samples_by_class.setdefault(class_dir.name, []).extend(
-                collect_samples(class_dir, args.crop_margin))
+                collect_samples(class_dir, args.crop_margin, args.max_per_class,
+                                random.Random(f"{args.seed}-{source.name}-{class_dir.name}")))
 
     classes = sorted(samples_by_class)
     if not classes:
@@ -306,8 +352,7 @@ def main() -> int:
                 for repeat in range(count):
                     dst = (args.out / split_name / class_name
                            / f"{sample['name']}_{repeat}.jpg")
-                    dst.parent.mkdir(parents=True, exist_ok=True)
-                    sample["image"].save(dst, quality=95)
+                    write_sample(sample, dst, args.crop_margin)
                     split_counts[split_name] += 1
                     kind_counts[sample["kind"]] += 1
                     manifest.append({
@@ -316,7 +361,6 @@ def main() -> int:
                         "kind": sample["kind"],
                         "source": sample["source"],
                     })
-                sample["image"].close()
             per_class[class_name][split_name] = len(samples) * count
 
     with (args.out / "manifest.csv").open("w", newline="", encoding="utf-8") as fh:
@@ -334,6 +378,8 @@ def main() -> int:
         "crop_margin": args.crop_margin,
         "repeats": args.repeats,
         "group_by_source": args.group_by_source,
+        "class_from": str(args.class_from) if args.class_from else None,
+        "max_per_class": args.max_per_class,
         "split_counts": dict(split_counts),
         "kind_counts": dict(kind_counts),
         "classes_without_val": missing_val,

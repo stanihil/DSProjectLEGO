@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-16T14:56:27+00:00",
+  "updated_at": "2026-11-21T02:46:53+00:00",
   "artifacts": [
     {
       "file": "cls_legosteine-19_yolo26s-cls_224_2026-11-16.pt",
@@ -89,6 +89,50 @@
       "run_dir": "projectV1/classification/runs/cls_legosteine_s_merged",
       "git_commit": "f7064e7",
       "published_at": "2026-11-16T14:56:27+00:00"
+    },
+    {
+      "file": "cls_legosteine-19-05_yolo26m-cls_224_2026-11-21.pt",
+      "sha256": "39ebdc3587f25d045f49b275e6cab2d1251e9bd7d3acdb727ae9d0361ac29b48",
+      "task": "cls",
+      "dataset": "legosteine-19-05",
+      "class_count": 19,
+      "classes": [
+        "2654",
+        "3002",
+        "3003",
+        "3004",
+        "3005",
+        "3009",
+        "3010",
+        "3020",
+        "3021",
+        "3022",
+        "3023",
+        "3062",
+        "3622",
+        "3623",
+        "3666",
+        "3710",
+        "4073",
+        "54200",
+        "6215"
+      ],
+      "arch": "yolo26m-cls",
+      "base_weights": "yolo26m-cls.pt",
+      "base_weights_sha256": "9f6546f33a70d910e2cd6dcca5265c4617b5670b19a1f287c39e99258bade01a",
+      "imgsz": 224,
+      "epochs": 100,
+      "seed": 0,
+      "metrics": {
+        "best_epoch": 83,
+        "epochs_run": 89,
+        "train_minutes": 503.2,
+        "top1": 0.9258,
+        "top5": 0.9906
+      },
+      "run_dir": "projectV1/classification/runs/cls_legosteine_m_05",
+      "git_commit": "a6e2c96",
+      "published_at": "2026-11-21T02:46:52+00:00"
     }
   ]
 }

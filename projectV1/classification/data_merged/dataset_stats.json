@@ -9,6 +9,8 @@
   "crop_margin": 0.06,
   "repeats": 1,
   "group_by_source": true,
+  "class_from": null,
+  "max_per_class": 0,
   "split_counts": {
     "train": 508,
     "val": 144,

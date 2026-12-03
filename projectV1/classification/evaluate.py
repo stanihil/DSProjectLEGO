@@ -43,12 +43,6 @@ def resolve_weights(weights: Path) -> Path:
     return HERE.parent / "models" / artifacts[-1]["file"]
 
 
-def origin_of(stem: str, studio_stems: set[str]) -> str:
-    """Grobe Herkunft: Studio-Ganzbilder heissen ``IMG_*_comp``, Handyfotos
-    tragen den Aufnahmezeitstempel. Massgeblich ist das Manifest."""
-    return "studio" if stem in studio_stems else "phone"
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Split auswerten (gesamt/pro Klasse/Herkunft).")
     ap.add_argument("--weights", type=Path, default=Path("latest"))
@@ -68,15 +62,20 @@ def main() -> int:
     # Herkunft je Quellfoto aus dem Manifest. Dateinamen sind
     # "<crop|full>_<quellstamm>[_<index>]_<repeat>"; die Ziffernsuffixe werden
     # abgeschnitten, bis ein bekannter Quellstamm übrig bleibt.
-    studio_stems: set[str] = set()
+    origin_by_stem: dict[str, str] = {}
     known_stems: set[str] = set()
     manifest = data / "manifest.csv"
     if manifest.is_file():
         for row in csv.DictReader(manifest.open()):
             stem = Path(row["source"]).stem
+            path = Path(row["source"]).as_posix()
             known_stems.add(stem)
-            if "Legosteine_comp" in Path(row["source"]).as_posix():
-                studio_stems.add(stem)
+            if "05 - dataset" in path:
+                origin_by_stem[stem] = "catalog"
+            elif "Legosteine_comp" in path:
+                origin_by_stem[stem] = "studio"
+            else:
+                origin_by_stem[stem] = "phone"
 
     files = sorted(p for p in split_dir.rglob("*") if p.suffix.lower() in IMAGE_EXT)
     if not files:
@@ -117,7 +116,7 @@ def main() -> int:
             if not sep or not tail.isdigit():
                 break
             stem = head
-        origin = origin_of(stem, studio_stems)
+        origin = origin_by_stem.get(stem, "unknown")
 
         for key in (truth, "*"):
             per_class[key]["n"] += 1

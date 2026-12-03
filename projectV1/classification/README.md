@@ -4,7 +4,9 @@ Eigenständiger Trainingsordner, aufgebaut wie
 `projectV1/backend/object_detection/`: Datensatz, Skripte und Läufe liegen
 zusammen. Erstes Modell: 19 Klassen aus `Legosteine_comp/`. Zweites Modell
 (Abschnitt 5): dieselben Bilder plus die 623 Handyfoto-Crops aus
-`cuttet_multi_lego_yolo/` → 20 Klassen.
+`cuttet_multi_lego_yolo/` → 20 Klassen. Drittes Modell (Abschnitt 6):
+zurück auf 19 Klassen, dafür Katalogbilder aus `.datasets/05 - dataset/`
+dazu.
 
 ```python
 model = YOLO("yolo26s-cls.pt")
@@ -19,7 +21,7 @@ projectV1/classification/
 ├── cut_multi_lego_yolo.py  # schneidet die Handyfotos in Teilenummer-Ordner
 ├── train.py             # ein model.train(...) + publish nach models/
 ├── test.py              # Split auswerten oder Bilder klassifizieren
-├── evaluate.py          # Split auswerten: pro Klasse + Studio/Handy
+├── evaluate.py          # Split auswerten: pro Klasse + Herkunft
 ├── data/                # 19 Klassen, nur Legosteine_comp
 ├── data_merged/         # 20 Klassen, beide Quellen (Abschnitt 5)
 │   ├── train|val|test/<teilenummer>/*.jpg
@@ -27,12 +29,16 @@ projectV1/classification/
 │   ├── manifest.csv     # Quelle + crop/full je Bild
 │   ├── dataset_stats.json
 │   └── data.yaml
+├── data_mixed/          # 19 Klassen + Katalogbilder (Abschnitt 6)
 └── runs/
     ├── cls_s_seed2/        # veröffentlichter Lauf (19 Klassen)
     ├── cls_legosteine_s_merged/  # Weiter-Training (20 Klassen)
+    ├── cls_legosteine_m_05/      # Katalog-Mix, 26m (19 Klassen)
     ├── eval_val/           # test.py --split val
     └── eval_test/          # test.py --split test
 ```
+
+`data_mixed/` ist nicht im Git (in ~7 s reproduzierbar, Abschnitt 6).
 
 Das ausgelieferte Modell liegt nicht in `runs/`, sondern mit sprechendem
 Namen in `projectV1/models/`:
@@ -40,6 +46,7 @@ Namen in `projectV1/models/`:
 ```
 cls_legosteine-19_yolo26s-cls_224_2026-11-16.pt   # nur Legosteine_comp
 cls_legosteine-20_yolo26s-cls_224_2026-11-16.pt   # + Handyfoto-Crops
+cls_legosteine-19-05_yolo26m-cls_224_2026-11-21.pt  # + Katalogbilder, 26m
 ```
 
 Schema, Manifest und `publish.py` stehen in `projectV1/models/README.md`.
@@ -235,9 +242,74 @@ Studio-Bilder bei 0,923: das Handyfoto-Training hat sie nicht kaputtgemacht.
   `3020`↔`3021`, `3622`↔`3710`. Plausibel, aber mit dieser Datenmenge nicht
   behebbar.
 
+## 6. Drittes Training: Katalogbilder dazu (19 Klassen)
+
+```bash
+python projectV1/classification/build_dataset.py \
+    --source Legosteine_comp --source cuttet_multi_lego_yolo \
+    --source ".datasets/05 - dataset/photos" \
+    --class-from Legosteine_comp --max-per-class 200 \
+    --group-by-source --repeats 1 \
+    --out projectV1/classification/data_mixed --force
+
+python projectV1/classification/train.py \
+    --model yolo26m-cls.pt --data projectV1/classification/data_mixed \
+    --name cls_legosteine_m_05 --dataset legosteine-19-05 --arch yolo26m-cls \
+    --lr0 1e-3 --epochs 100 --patience 20
+```
+
+- **Nur unsere Teilenummern:** `--class-from Legosteine_comp` filtert den
+  05-Datensatz auf die 19 Ordner, die wir haben. `3001` fällt damit raus
+  (nicht in `Legosteine_comp`), `4073` bleibt (dort nur eigene Bilder).
+- **Nur `photos`, keine `renders`:** der 05-Ordner enthält 47.974 Renderings
+  gegen 3.880 Fotos. Mit Renders wären 91 % der Daten synthetisch.
+- **`--max-per-class 200` gilt pro Quelle:** 05 liefert 53–200 Bilder je
+  Klasse, damit es unsere 683 eigenen Bilder nicht verdrängt.
+- Ergebnis: **2.594 / 741 / 370**, 19 Klassen, kein Foto in zwei Splits.
+  Herkunft im Training 2.136 Katalog / 396 Handy / 62 Studio, im Test
+  288 / 64 / 18.
+
+Modell: `projectV1/models/cls_legosteine-19-05_yolo26m-cls_224_2026-11-21.pt`
+(frisches `yolo26m-cls`, kein Warm Start, bestes Modell Epoche 83)
+
+| Split | Bilder | Top-1 | Top-5 |
+|---|---|---|---|
+| `val` | 741 | **0,926** | **0,991** |
+| `test` | 370 | **0,903** | **0,987** |
+
+Nach Herkunft auf dem Testsplit:
+
+| Herkunft | Bilder | Top-1 |
+|---|---|---|
+| Katalog (05) | 288 | **0,972** |
+| Handyfotos | 64 | **0,688** |
+| Studio | 18 | **0,556** |
+| eigene Bilder zusammen | 82 | **0,659** (54/82) |
+
+89 Epochen (Early Stop), 8,4 h auf MPS. `26m` ist hier deutlich teurer als
+`26s`, ohne auf den eigenen Fotos besser zu sein (Handy 0,688 vs 0,677 im
+20-Klassen-Modell; Studio-Zahlen sind nicht vergleichbar, siehe unten).
+
+### Was die 0,903 nicht sagen
+
+- **Der Testsplit ist zu 78 % Katalog.** Die Gesamtzahl misst also vor
+  allem, ob das Modell Katalogfotos erkennt. Für unsere Fotos gilt 0,659.
+- **Studio 0,556 auf 18 Bildern:** die 0,923 des 20-Klassen-Modells waren
+  geschönt (11 der 13 Testfotos waren in seinem Training). Hier ist der
+  Wert zum ersten Mal sauber – und schlecht. Alle 8 Studio-Fehler sind
+  Crops aus den Mehrstein-Fotos (`crop_IMG_*_comp`), keine Einzelaufnahme.
+- **`4073`: 0/3.** Bei 20/6/3 Bildern und ohne Fremddaten ist die Klasse
+  nicht belastbar.
+- **Verwechslungen sind Formfamilien:** `3666`→`3710` 3/3,
+  `3623`→`3710` 2, `3002`→`3004`/`3622`/`3023`/`3010` 4,
+  `3710`→`3023`/`3010` 3, `3003`→`3022`/`3002` 3. Mehr Daten haben
+  `3002`/`3003` nicht getrennt – das ist eine Taxonomie-Frage.
+- Val 0,926 vs Test 0,903: nur 2 Punkte Abstand, der Split ist also dicht
+  (kein Leck wie im 448-Klassen-Lauf).
+
 ## Hinweis zum alten 448-Klassen-Lauf
 
 Der frühere Datensatz `projectV1/dataset/cls_clean`, der Run
 `projectV1/runs/cls_yolo26m_clean` und die 70/20/10-Zwischenversion wurden
-auf Wunsch gelöscht. Es gibt jetzt genau einen Klassifikations-Datensatz
-und einen Lauf: diesen hier.
+auf Wunsch gelöscht. Es gibt jetzt drei Klassifikations-Datensätze (`data`,
+`data_merged`, `data_mixed`) mit je einem Lauf.
