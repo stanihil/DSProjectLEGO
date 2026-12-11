@@ -1,14 +1,24 @@
-# X-AnyLabeling Modell-Konfiguration für LEGO-Steine
+# X-AnyLabeling Modell-Konfiguration fuer LEGO-Steine
+# Nutzt das Modell im Basisordner: ../lego_detector.onnx
+# Empfohlen: stattdessen ../lego_detector.yaml laden.
 type: yolov8
 name: lego_detector
-display_name: LEGO Stein Detektor
-model_path: best.onnx
+display_name: LEGO Stein Detektor (1 Klasse)
+model_path: ../lego_detector.onnx
 
-# Detection-Parameter
-nms_threshold: 0.45
+input_width: 640
+input_height: 640
+
+# aeltere AnyLabeling-Version
+score_threshold: 0.25
 confidence_threshold: 0.25
+nms_threshold: 0.45
 
-# Klassen-Namen (müssen exakt mit den Class-IDs im Modell übereinstimmen!)
+# neuere X-AnyLabeling-Version
+conf_threshold: 0.25
+iou_threshold: 0.45
+max_det: 300
+
+# Klassen-Namen (muessen exakt mit den Class-IDs im Modell uebereinstimmen!)
 classes:
-  0: "lego_brick"
-
+  - lego_brick

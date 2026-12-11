@@ -1,0 +1,30 @@
+# LEGO-Detektor fuer X-AnyLabeling / AnyLabeling
+#
+# Laden in der App:
+#   AI-Button (Ctrl+A) -> "Load Custom Model" / "Modell laden"
+#   -> diese Datei (lego_detector.yaml) auswaehlen.
+#
+# Das ONNX-Modell liegt im selben Ordner, deshalb genuegt der relative Pfad.
+
+type: yolov8
+name: lego_detector
+display_name: LEGO Stein Detektor (1 Klasse)
+model_path: lego_detector.onnx
+
+# ONNX-Eingabe: 1 x 3 x 640 x 640
+input_width: 640
+input_height: 640
+
+# Schwellwerte fuer die aeltere AnyLabeling-Version (0.4.x)
+score_threshold: 0.25
+confidence_threshold: 0.25
+nms_threshold: 0.45
+
+# Schwellwerte fuer die neuere X-AnyLabeling-Version
+conf_threshold: 0.25
+iou_threshold: 0.45
+max_det: 300
+
+# Klassen muessen exakt zur Class-ID im Modell passen.
+classes:
+  - lego_brick
