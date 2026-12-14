@@ -49,6 +49,7 @@ import argparse
 import csv
 import json
 import math
+import os
 import random
 import shutil
 import sys
@@ -90,14 +91,16 @@ def collect_samples(class_dir: Path, margin: float, limit: int = 0,
     samples: list[dict] = []
     for image_path in paths:
         txt_path = image_path.with_suffix(".txt")
-        try:
-            with Image.open(image_path) as img:
-                width, height = img.size
-        except Exception:
-            continue
 
         boxes: list[tuple[float, float, float, float]] = []
+        # Bild nur oeffnen, wenn eine Box-Datei existiert - fuer reine
+        # Ganzbild-Datensaetze (keine .txt) spart das tausende Dateizugriffe.
         if txt_path.is_file():
+            try:
+                with Image.open(image_path) as img:
+                    width, height = img.size
+            except Exception:
+                continue
             for line in txt_path.read_text().splitlines():
                 parts = line.split()
                 if len(parts) < 5:
@@ -129,11 +132,30 @@ def collect_samples(class_dir: Path, margin: float, limit: int = 0,
     return samples
 
 
-def write_sample(sample: dict, dst: Path, margin: float) -> None:
+def write_sample(sample: dict, dst: Path, margin: float, link: bool = False) -> None:
+    """Bild in den Zielordner bringen.
+
+    ``link=True`` und keine Box (Ganzbild): Hardlink statt Kopie. Das spart
+    bei grossen Datensaetzen das Neucodieren jedes Bildes. Faellt auf einen
+    relativen Symlink und zuletzt auf eine echte Kopie zurueck, falls das
+    Dateisystem keine Hardlinks erlaubt.
+    """
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    if link and sample["box"] is None:
+        src = sample["path"].resolve()
+        try:
+            os.link(src, dst)
+            return
+        except OSError:
+            pass
+        try:
+            os.symlink(os.path.relpath(src, dst.parent), dst)
+            return
+        except OSError:
+            pass
     with Image.open(sample["path"]) as img:
         img = img.convert("RGB")
         out = crop_box(img, sample["box"], margin) if sample["box"] else img
-        dst.parent.mkdir(parents=True, exist_ok=True)
         out.save(dst, quality=95)
         if out is not img:
             out.close()
@@ -287,6 +309,10 @@ def main() -> int:
                     help="Nur Klassen, die in diesem Ordner als Unterordner liegen")
     ap.add_argument("--max-per-class", type=int, default=0,
                     help="Pro Quelle und Klasse hoechstens N Bilder (0 = alle)")
+    ap.add_argument("--link", action="store_true",
+                    help="Ganzbilder per Hardlink einbinden statt zu kopieren "
+                         "(schnell, kein Neucodieren; gut fuer grosse "
+                         "Datensaetze ohne .txt-Boxen)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
@@ -350,9 +376,13 @@ def main() -> int:
             count = args.repeats if split_name == "train" else 1
             for sample in samples:
                 for repeat in range(count):
+                    # Im Link-Modus die Originalendung behalten (PNG bleibt PNG),
+                    # sonst einheitlich als JPG speichern.
+                    suffix = (sample["path"].suffix.lower()
+                              if args.link and sample["box"] is None else ".jpg")
                     dst = (args.out / split_name / class_name
-                           / f"{sample['name']}_{repeat}.jpg")
-                    write_sample(sample, dst, args.crop_margin)
+                           / f"{sample['name']}_{repeat}{suffix}")
+                    write_sample(sample, dst, args.crop_margin, link=args.link)
                     split_counts[split_name] += 1
                     kind_counts[sample["kind"]] += 1
                     manifest.append({
@@ -380,6 +410,7 @@ def main() -> int:
         "group_by_source": args.group_by_source,
         "class_from": str(args.class_from) if args.class_from else None,
         "max_per_class": args.max_per_class,
+        "link": args.link,
         "split_counts": dict(split_counts),
         "kind_counts": dict(kind_counts),
         "classes_without_val": missing_val,

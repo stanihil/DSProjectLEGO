@@ -40,7 +40,7 @@ def _ensure_models() -> None:
 
 def _header() -> None:
     st.markdown(
-        '<div class="app-title">🧱 LEGO Teileerkennung</div>',
+        '<div class="app-title"> LEGO Teileerkennung</div>',
         unsafe_allow_html=True,
     )
     st.markdown(

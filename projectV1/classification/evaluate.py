@@ -50,6 +50,8 @@ def main() -> int:
     ap.add_argument("--split", default="test", choices=["train", "val", "test"])
     ap.add_argument("--imgsz", type=int, default=224)
     ap.add_argument("--device", default="mps")
+    ap.add_argument("--batch", type=int, default=32,
+                    help="Bilder pro Predict-Aufruf (zu gross -> CUDA OOM)")
     ap.add_argument("--json", type=Path, default=None, help="Ergebnis als JSON speichern")
     args = ap.parse_args()
 
@@ -86,8 +88,13 @@ def main() -> int:
     print(f"Modell:  {weights}  ({len(names)} Klassen)")
     print(f"Daten:   {split_dir}  ({len(files)} Bilder)")
 
-    results = model.predict([str(f) for f in files], imgsz=args.imgsz,
-                            device=args.device, verbose=False)
+    # Stueckweise inferieren: eine Liste mit allen Pfaden wird vom Predictor als
+    # ein einziger Batch aufgebaut und sprengt bei tausenden Bildern den VRAM.
+    results = []
+    for start in range(0, len(files), max(1, args.batch)):
+        batch = [str(f) for f in files[start:start + max(1, args.batch)]]
+        results.extend(model.predict(batch, imgsz=args.imgsz,
+                                     device=args.device, verbose=False))
 
     per_class = defaultdict(lambda: {"n": 0, "top1": 0, "top5": 0})
     per_origin = defaultdict(lambda: {"n": 0, "top1": 0})

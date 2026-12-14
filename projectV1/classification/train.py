@@ -15,12 +15,53 @@ from __future__ import annotations
 
 import argparse
 import sys
+import time
 from pathlib import Path
 
 from ultralytics import YOLO
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent.parent
+
+
+def patch_robust_imread(attempts: int = 3) -> bool:
+    """Bild-Decode gegen sporadische I/O-Fehler absichern.
+
+    Unter WSL sind Datensaetze auf ``/mnt/c`` (DrvFs) gelegentlich kurz nicht
+    lesbar (Windows-Filter/Indexer). ``cv2.imread`` liefert dann ``None`` und
+    Ultralytics bricht mit ``FileNotFoundError: Image Not Found`` ab, obwohl
+    die Datei existiert. Hier wird der Decode wiederholt und notfalls ueber
+    Pillow gelesen. Gibt ``True`` zurueck, wenn der Patch gesetzt wurde.
+    """
+    try:
+        import cv2
+        import numpy as np
+        from PIL import Image
+        from ultralytics.data.dataset import ClassificationDataset
+
+        base = ClassificationDataset.imread
+
+        def robust(f):
+            for attempt in range(attempts):
+                try:
+                    im = base(f)
+                except FileNotFoundError:
+                    im = None
+                if im is not None:
+                    return im
+                time.sleep(0.2 * (attempt + 1))
+            try:
+                with Image.open(f) as img:
+                    rgb = np.asarray(img.convert("RGB"))
+                return cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+            except Exception as exc:  # noqa: BLE001 - Originalfehler weiterreichen
+                raise FileNotFoundError(f"Image Not Found {f}") from exc
+
+        ClassificationDataset.imread = staticmethod(robust)
+        return True
+    except Exception as exc:  # noqa: BLE001 - Patch ist optional
+        print(f"Warnung: robuster imread-Patch nicht gesetzt ({exc}).")
+        return False
 
 
 def main() -> int:
@@ -54,6 +95,9 @@ def main() -> int:
     if not (data / "train").is_dir():
         print(f"Kein train/ in {data} - zuerst build_dataset.py ausfuehren.")
         return 1
+
+    # Siehe patch_robust_imread(): verhindert Abbrueche durch flaky DrvFs-I/O.
+    patch_robust_imread()
 
     model_path = Path(args.model)
     if not model_path.exists() and (REPO / model_path).exists():

@@ -4,7 +4,7 @@ __pycache__/
 .opencodeignore
 # Generated YOLO datasets, training runs, weights, and result images
 .yolo_dataset/
-.final_dataset/
+final_dataset/
 runs/
 *.pt
 *_result.jpg
@@ -25,6 +25,8 @@ projectV1/dataset/cls_fast/
 projectV1/dataset/cls_clean/
 projectV1/classification/data/
 projectV1/classification/data_mixed/
+projectV1/classification/data_selected/
+*.cache
 multi_lego_yolo/
 cuttet_multi_lego_yolo/
 
