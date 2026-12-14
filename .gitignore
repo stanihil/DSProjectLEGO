@@ -1,9 +1,10 @@
 .venv/
 __pycache__/
 *.py[cod]
-
+.opencodeignore
 # Generated YOLO datasets, training runs, weights, and result images
 .yolo_dataset/
+.final_dataset/
 runs/
 *.pt
 *_result.jpg
@@ -35,3 +36,4 @@ projectV1/rebrickable_apikey.txt
 #whitelist
 !/projectV1/backend/models/yolo26s_obj_det_1stRun
 presentation/*
+
