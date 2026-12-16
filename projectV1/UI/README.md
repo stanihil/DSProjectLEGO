@@ -17,6 +17,12 @@ source .venv/bin/activate
 streamlit run projectV1/UI/app.py
 ```
 
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
 Oder mit dem Skript, das auch die Netzwerk-Adresse fürs Handy anzeigt:
 
 ```bash
