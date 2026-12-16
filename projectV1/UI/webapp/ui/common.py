@@ -15,13 +15,20 @@ from ..core.config import UPLOAD_TYPES
 from ..core.image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_bytes
 from ..core.models_registry import ModelSpec
 from ..core.pipeline import PipelineResult
-from ..core.recommender import MAX_RECOMMENDATIONS, recommend_sets
+from ..core.recommender import (
+    MAX_RECOMMENDATIONS,
+    TEST_PARTS_PER_TYPE,
+    add_test_parts,
+    recommend_sets,
+)
 from .controls import Selection
 
 RESULT_KEY = "pipeline_result"
 SIGNATURE_KEY = "pipeline_signature"
 RECOMMENDATION_KEY = "set_recommendation"
 RECOMMENDATION_ERROR_KEY = "set_recommendation_error"
+DETECTED_INVENTORY_KEY = "detected_part_inventory"
+RECOMMENDATION_TEST_KEY = "set_recommendation_test_mode"
 
 
 @dataclass
@@ -144,6 +151,8 @@ def resolve_result(selection: Selection, image: Image.Image | None,
         with st.spinner("Detection, Zuschnitt, Klassifikation und lokale Set-Suche laufen …"):
             st.session_state[RECOMMENDATION_KEY] = None
             st.session_state[RECOMMENDATION_ERROR_KEY] = None
+            st.session_state[DETECTED_INVENTORY_KEY] = {}
+            st.session_state[RECOMMENDATION_TEST_KEY] = False
             detector = (load_model(selection.detector.path.as_posix())
                         if selection.detector else None)
             pairs = [(spec, load_model(spec.path.as_posix()))
@@ -158,6 +167,7 @@ def resolve_result(selection: Selection, image: Image.Image | None,
             primary = selection.classifiers[0]
             rows = pipeline.part_counts(st.session_state[RESULT_KEY], primary.key)
             inventory = {row["part"]: row["count"] for row in rows}
+            st.session_state[DETECTED_INVENTORY_KEY] = inventory
             try:
                 st.session_state[RECOMMENDATION_KEY] = recommend_sets(inventory)
             except (RuntimeError, ValueError) as exc:
@@ -295,6 +305,26 @@ def render_parts(result: PipelineResult, selection: Selection, compact: bool = F
 def render_recommendation() -> None:
     """Show complete Rebrickable set matches for the primary classifier."""
     st.subheader(f"Bauempfehlungen (bis zu {MAX_RECOMMENDATIONS})")
+    detected_inventory = st.session_state.get(DETECTED_INVENTORY_KEY, {})
+    if detected_inventory and st.button(
+        f"Test: +{TEST_PARTS_PER_TYPE} je erkannter Teilenummer",
+        key="test_set_recommendation",
+    ):
+        st.session_state[RECOMMENDATION_TEST_KEY] = True
+        try:
+            st.session_state[RECOMMENDATION_KEY] = recommend_sets(
+                add_test_parts(detected_inventory)
+            )
+            st.session_state[RECOMMENDATION_ERROR_KEY] = None
+        except (RuntimeError, ValueError) as exc:
+            st.session_state[RECOMMENDATION_KEY] = None
+            st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
+    if st.session_state.get(RECOMMENDATION_TEST_KEY):
+        st.caption(
+            f"Testbestand: +{TEST_PARTS_PER_TYPE} je erkannter Teilenummer. "
+            "Die erkannten Mengen bleiben unverändert."
+        )
+
     error = st.session_state.get(RECOMMENDATION_ERROR_KEY)
     if error:
         st.error(f"Lokale Set-Suche fehlgeschlagen: {error}")

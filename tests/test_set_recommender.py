@@ -11,6 +11,15 @@ from projectV1.UI.webapp.core import recommender
 
 
 class InventoryValidationTests(unittest.TestCase):
+    def test_add_test_parts_increments_each_part_without_mutating_inventory(self) -> None:
+        inventory = {"3001": 2, "3002": 1}
+
+        self.assertEqual(
+            recommender.add_test_parts(inventory),
+            {"3001": 22, "3002": 21},
+        )
+        self.assertEqual(inventory, {"3001": 2, "3002": 1})
+
     def test_normalises_part_numbers_and_rejects_invalid_quantities(self) -> None:
         self.assertEqual(
             recommender._normalise_inventory({" 3001 ": 2, "3002": 0}),

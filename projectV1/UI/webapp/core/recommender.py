@@ -21,6 +21,7 @@ INDEX_DB = DATA_DIR / ".set_recommender_index.sqlite3"
 
 MAX_BUCKET_PARTS = 60
 MAX_RECOMMENDATIONS = 10
+TEST_PARTS_PER_TYPE = 20
 INDEX_SCHEMA_VERSION = "1"
 _INDEX_LOCK = threading.Lock()
 
@@ -266,6 +267,15 @@ def _read_bucket(directory: Path, part_count: int) -> list[dict[str, str]]:
             return rows
     except (OSError, csv.Error, UnicodeDecodeError) as exc:
         raise RuntimeError(f"Could not read set bucket {path}: {exc}") from exc
+
+
+def add_test_parts(inventory: Mapping[str, int]) -> dict[str, int]:
+    """Return a copy with 20 additional pieces for each detected part number."""
+    available = _normalise_inventory(inventory)
+    return {
+        part_num: quantity + TEST_PARTS_PER_TYPE
+        for part_num, quantity in available.items()
+    }
 
 
 def recommend_sets(

@@ -148,6 +148,8 @@ aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
 werden ignoriert. Es werden bis zu 10 vollständige Sets empfohlen, zuerst die
 mit der höchsten Teilezahl. Die Obergrenze ist über `MAX_RECOMMENDATIONS` in
 `webapp/core/recommender.py` einstellbar.
+Der Test-Button addiert für eine zusätzliche Empfehlungssuche 20 Teile zu jeder
+erkannten Teilenummer; die erkannten Mengen selbst werden nicht verändert.
 
 Beim ersten Aufruf wird ein lokaler SQLite-Index aus `inventories.csv` und
 `inventory_parts.csv` erstellt. Weitere Suchen verwenden diesen Index; wenn
