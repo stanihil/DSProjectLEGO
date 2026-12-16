@@ -6,9 +6,22 @@ import streamlit as st
 
 CSS = """
 <style>
-  /* Streamlits eigene Leiste ausblenden – sie überlagert sonst den Titel. */
-  [data-testid="stHeader"],
-  [data-testid="stToolbar"],
+  /* Streamlits eigenen Header transparent halten – er überlagert sonst den
+     Titel. Der Sidebar-Button muss aber sichtbar und klickbar bleiben, damit
+     sich die Leiste nach dem Ausblenden wieder einblenden lässt. */
+  [data-testid="stHeader"] {
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+  [data-testid="stHeader"] [data-testid="stToolbar"] {
+    display: flex !important;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+  [data-testid="stHeader"] [data-testid="stExpandSidebarButton"] {
+    display: inline-flex !important;
+    pointer-events: auto !important;
+  }
   [data-testid="stDecoration"],
   [data-testid="stStatusWidget"],
   #MainMenu,
@@ -17,6 +30,7 @@ CSS = """
   }
 
   .block-container { padding-top: 1.6rem; padding-bottom: 3rem; max-width: 1280px; }
+  .stApp:has([data-testid="stExpandSidebarButton"]) .block-container { padding-top: 3.4rem; }
   [data-testid="stSidebar"] .block-container { padding-top: 1rem; }
 
   .app-title { font-size: 2.05rem; font-weight: 750; letter-spacing: -0.035em;
