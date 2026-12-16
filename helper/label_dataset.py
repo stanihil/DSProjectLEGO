@@ -53,6 +53,7 @@ class ClassStats:
     rejected_area: int = 0
     empty: int = 0
     fallback: int = 0
+    full_box: int = 0
     conf_sum: float = 0.0
     area_sum: float = 0.0
 
@@ -66,6 +67,7 @@ class ClassStats:
             "empty": self.empty,
             "rejected_area": self.rejected_area,
             "fallback_full_image": self.fallback,
+            "full_box": self.full_box,
             "mean_conf": round(self.conf_sum / self.accepted, 3) if self.accepted else 0.0,
             "mean_box_area": round(self.area_sum / self.accepted, 4) if self.accepted else 0.0,
         }
@@ -108,6 +110,12 @@ def write_yolo_label(path: Path, class_id: int, box, image_w: int, image_h: int)
     bh = (y2 - y1) / image_h
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(f"{class_id} {cx:.6f} {cy:.6f} {bw:.6f} {bh:.6f}\n")
+
+
+def write_full_label(path: Path, class_id: int) -> None:
+    """Box = ganzes Bild; für bereits zugeschnittene Bilder ohne Detektion."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{class_id} 0.500000 0.500000 1.000000 1.000000\n")
 
 
 def draw_preview(image_path: Path, out_path: Path, label: str, box, conf: float) -> None:
@@ -206,6 +214,34 @@ def process_class(
     )
 
 
+def process_class_full(
+    src_class_dir: Path,
+    class_name: str,
+    class_id: int,
+    args: argparse.Namespace,
+    stats: ClassStats,
+) -> None:
+    """Schreibt für jedes Bild eine Ganzbild-Box – ohne Modell/Detektion."""
+    images = list_images(src_class_dir)
+    if args.limit_per_class > 0:
+        rng = random.Random(args.seed + class_id)
+        images = rng.sample(images, min(args.limit_per_class, len(images)))
+
+    label_dir = src_class_dir if args.inplace else args.out / "labels" / class_name
+    if args.resume:
+        images = [p for p in images if not (label_dir / f"{p.stem}.txt").exists()]
+    if not images:
+        return
+
+    stats.images = len(images)
+    label_dir.mkdir(parents=True, exist_ok=True)
+    for image_path in images:
+        write_full_label(label_dir / f"{image_path.stem}.txt", class_id)
+        stats.full_box += 1
+
+    print(f"  {class_name:<8} bilder={stats.images:<4} ganzbild-labels={stats.full_box:<4}")
+
+
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(
         description="Auto-Labeling fuer Ordner-Datensaetze mit einem Objekt pro Bild.",
@@ -225,6 +261,14 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("--preview", type=int, default=0, help="Preview-Bilder pro Klasse")
     ap.add_argument("--fallback", choices=["none", "full"], default="none",
                     help="full = ganze Bildflaeche als Box, wenn nichts erkannt wurde")
+    ap.add_argument("--no-detect", action="store_true",
+                    help="keine Detektion: Box = ganzes Bild (für bereits "
+                         "zugeschnittene Bilder)")
+    ap.add_argument("--inplace", action="store_true",
+                    help="Labels neben die Bilder schreiben statt nach <out>/labels/")
+    ap.add_argument("--classes-file", type=Path, default=None,
+                    help="kanonische Klassenliste (eine pro Zeile); hält die "
+                         "Class-IDs stabil, auch wenn Ordner noch fehlen")
     ap.add_argument("--resume", action="store_true", help="vorhandene Labels ueberspringen")
     ap.add_argument("--seed", type=int, default=0)
     return ap.parse_args()
@@ -235,30 +279,49 @@ def main() -> int:
     if not args.src.is_dir():
         print(f"Quelle nicht gefunden: {args.src}")
         return 1
-    if not args.model.exists():
+    if not args.no_detect and not args.model.exists():
         print(f"Modell nicht gefunden: {args.model}")
         return 1
 
-    classes = list_classes(args.src)
-    if not classes:
+    source_classes = list_classes(args.src)
+    if not source_classes:
         print(f"Keine Klassenordner in {args.src}")
         return 1
+
+    if args.classes_file:
+        classes = [
+            line.strip()
+            for line in args.classes_file.read_text().splitlines()
+            if line.strip() and not line.lstrip().startswith("#")
+        ]
+        unknown = [name for name in source_classes if name not in classes]
+        if unknown:
+            print(f"[WARN] Ordner ohne Eintrag in {args.classes_file}: {unknown} "
+                  f"– werden hinten angehängt")
+            classes += unknown
+    else:
+        classes = source_classes
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "classes.txt").write_text("\n".join(classes) + "\n")
 
-    print(f"Modell: {args.model}")
-    print(f"Quelle: {args.src} ({len(classes)} Klassen)")
+    print(f"Modus: {'Ganzbild (ohne Detektion)' if args.no_detect else args.model}")
+    print(f"Quelle: {args.src} ({len(source_classes)} Ordner, {len(classes)} Klassen)")
     print(f"Ausgabe: {args.out}")
-    model = YOLO(str(args.model))
+    model = None if args.no_detect else YOLO(str(args.model))
 
     rows = []
     total = defaultdict(int)
     for class_id, class_name in enumerate(classes):
         stats = ClassStats(class_name)
-        process_class(model, args.src / class_name, class_name, class_id, args, stats)
+        class_dir = args.src / class_name
+        if class_dir.is_dir():
+            if args.no_detect:
+                process_class_full(class_dir, class_name, class_id, args, stats)
+            else:
+                process_class(model, class_dir, class_name, class_id, args, stats)
         rows.append(stats.row(class_id))
-        for key in ("images", "accepted", "empty", "rejected_area", "fallback"):
+        for key in ("images", "accepted", "empty", "rejected_area", "fallback", "full_box"):
             total[key] += getattr(stats, key)
 
     stats_path = args.out / "labeling_stats.csv"
@@ -270,6 +333,7 @@ def main() -> int:
     n = max(1, total["images"])
     print("\nGesamt")
     print(f"  Bilder:            {total['images']}")
+    print(f"  Ganzbild-Labels:   {total['full_box']}")
     print(f"  akzeptierte Boxen: {total['accepted']} ({100 * total['accepted'] / n:.1f}%)")
     print(f"  leer (keine Det.): {total['empty']} ({100 * total['empty'] / n:.1f}%)")
     print(f"  Flaeche verworfen: {total['rejected_area']} ({100 * total['rejected_area'] / n:.1f}%)")

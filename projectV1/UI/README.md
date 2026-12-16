@@ -129,8 +129,8 @@ Es gibt keine fest verdrahteten Pfade: die App zeigt, was in `MODELS/` liegt.
 
 - **Detection:** ein Modell. Zusätzlich „keine Detection“ – dann wird das
   ganze Bild als ein Teil klassifiziert (für Einzelstein-Fotos).
-- **Klassifikation:** ein oder mehrere Modelle. Bei mehreren bekommt jedes
-  einen eigenen Tab mit eigener Teileliste, damit man sie vergleichen kann.
+- **Klassifikation:** genau ein Modell. Ein anderes Modell wählt man in der
+  Auswahl; die Teileliste bezieht sich immer auf dieses eine Modell.
 - **Modelle neu laden** liest `MODELS/` erneut ein, ohne die App zu starten.
 
 Metriken in der Auswahl (z. B. `Top-1 0.93`) kommen aus dem Sidecar und

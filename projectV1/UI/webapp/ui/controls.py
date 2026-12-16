@@ -33,9 +33,14 @@ def _sync_state(det_keys: list[str], cls_keys: list[str]) -> None:
     """Verworfene Modell-Keys aus dem Session-State räumen (nach Reload)."""
     if st.session_state.get("det_model") not in det_keys:
         st.session_state.pop("det_model", None)
-    chosen = st.session_state.get("cls_models")
-    if chosen:
-        st.session_state["cls_models"] = [key for key in chosen if key in cls_keys]
+    # Alte Mehrfachauswahl (Liste) auf Einzelauswahl migrieren.
+    previous = st.session_state.pop("cls_models", None)
+    if "cls_model" not in st.session_state and previous:
+        first = previous[0] if isinstance(previous, list) else previous
+        if first in cls_keys:
+            st.session_state["cls_model"] = first
+    if st.session_state.get("cls_model") not in cls_keys:
+        st.session_state.pop("cls_model", None)
 
 
 def render(container=None) -> Selection:
@@ -73,16 +78,20 @@ def render(container=None) -> Selection:
         if not det_by_key:
             st.caption("Kein Detection-Modell in `MODELS/detection/`.")
 
-        if "cls_models" not in st.session_state and cls_by_key:
-            st.session_state["cls_models"] = [next(iter(cls_by_key))]
-        cls_keys = st.multiselect(
-            "Klassifikation",
-            list(cls_by_key),
-            format_func=lambda key: cls_by_key[key].label,
-            key="cls_models",
-            help="Eine oder mehrere Teilenummer-Modelle. Bei mehreren werden die "
-                 "Ergebnisse getrennt ausgewiesen.",
-        )
+        if cls_by_key:
+            if "cls_model" not in st.session_state:
+                st.session_state["cls_model"] = next(iter(cls_by_key))
+            cls_key = st.selectbox(
+                "Klassifikation",
+                list(cls_by_key),
+                format_func=lambda key: cls_by_key[key].label,
+                key="cls_model",
+                help="Genau ein Teilenummer-Modell. Bei Bedarf oben ein "
+                     "anderes Modell wählen.",
+            )
+        else:
+            cls_key = None
+            st.caption("Kein Klassifikationsmodell in `MODELS/classification/`.")
 
         with st.expander("Einstellungen", expanded=False):
             conf = st.slider(
@@ -103,7 +112,8 @@ def render(container=None) -> Selection:
 
         with st.expander("Modell-Details", expanded=False):
             selected = [det_by_key[det_key]] if det_key in det_by_key else []
-            selected += [cls_by_key[key] for key in cls_keys]
+            if cls_key in cls_by_key:
+                selected.append(cls_by_key[cls_key])
             for spec in selected:
                 st.markdown(f"**{spec.stem}**")
                 st.caption(f"{spec.task} · {spec.imgsz} px · "
@@ -121,7 +131,7 @@ def render(container=None) -> Selection:
 
     return Selection(
         detector=det_by_key.get(det_key),
-        classifiers=[cls_by_key[key] for key in cls_keys],
+        classifiers=[cls_by_key[cls_key]] if cls_key in cls_by_key else [],
         settings=PipelineSettings(
             det_conf=conf,
             crop_margin=margin,

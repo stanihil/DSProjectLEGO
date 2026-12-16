@@ -39,7 +39,7 @@ def render(selection: Selection) -> None:
                 disabled=source is None or not selection.classifiers,
             )
             if not selection.classifiers:
-                st.caption("Mindestens ein Klassifikationsmodell auswählen.")
+                st.caption("Kein Klassifikationsmodell ausgewählt.")
         result = common.resolve_result(
             selection,
             source.image if source else None,
