@@ -17,10 +17,12 @@ source .venv/bin/activate
 streamlit run projectV1/UI/app.py
 ```
 
+On Windows:
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+streamlit run projectV1/UI/app.py
 ```
 
 Oder mit dem Skript, das auch die Netzwerk-Adresse fürs Handy anzeigt:
@@ -134,6 +136,25 @@ Es gibt keine fest verdrahteten Pfade: die App zeigt, was in `MODELS/` liegt.
 Metriken in der Auswahl (z. B. `Top-1 0.93`) kommen aus dem Sidecar und
 gelten für den jeweiligen Validierungssplit, **nicht** für das hochgeladene
 Foto.
+
+## Set-Empfehlung
+
+Nach der Klassifikation werden die Teilenummern und Mengen des primären Modells
+mit den lokalen Rebrickable-Dateien unter
+`helper/set_recommender/rebrickable_all_downloads/` verglichen. Kandidaten
+kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–60 Teile). Pro Set
+wird die höchste Inventarversion aus `inventories.csv` gewählt. Nicht-Ersatzteile
+aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
+werden ignoriert. Es werden bis zu 10 vollständige Sets empfohlen, zuerst die
+mit der höchsten Teilezahl. Die Obergrenze ist über `MAX_RECOMMENDATIONS` in
+`webapp/core/recommender.py` einstellbar.
+Der Test-Button addiert für eine zusätzliche Empfehlungssuche 20 Teile zu jeder
+erkannten Teilenummer; die erkannten Mengen selbst werden nicht verändert.
+
+Beim ersten Aufruf wird ein lokaler SQLite-Index aus `inventories.csv` und
+`inventory_parts.csv` erstellt. Weitere Suchen verwenden diesen Index; wenn
+sich eine Quelldatei ändert, wird er neu aufgebaut. Es sind weder API-Key noch
+Netzwerkzugriff nötig.
 
 ## Einstellungen
 
