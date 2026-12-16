@@ -117,12 +117,15 @@ hard-coded.
 After analysis, the shared UI result flow uses
 `projectV1/UI/webapp/core/recommender.py` to find up to 10 complete sets in the
 local Rebrickable downloads. Candidate sets come from
-`helper/set_recommender/rebrickable_all_downloads/seperate set csvs/`; set
-inventories are joined through `inventories.csv` and `inventory_parts.csv`.
+`helper/set_recommender/rebrickable_all_downloads/seperate set csvs/`; exact
+buckets cover 1–60 parts and range buckets cover 60–500. The UI size slider
+defaults to 1–500 and lets users limit suggested set sizes. Set inventories
+are joined through `inventories.csv` and `inventory_parts.csv`.
 Matching groups by part number, ignores color and spare parts, and excludes
 minifigs. A local SQLite index is created automatically on first use and
-rebuilt when the source inventory CSVs change. Only the supplied 1–60 part
-candidate buckets are searched, largest first. The limit is configurable with
+rebuilt when the source inventory CSVs change. Candidate buckets are searched
+largest first without exceeding the detected piece count. The recommendation
+limit is configurable with
 `MAX_RECOMMENDATIONS` in `webapp/core/recommender.py`. No API key or network
 request is needed.
 

@@ -16,6 +16,7 @@ from ..core.image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_
 from ..core.models_registry import ModelSpec
 from ..core.pipeline import PipelineResult
 from ..core.recommender import (
+    MAX_BUCKET_PARTS,
     MAX_RECOMMENDATIONS,
     TEST_PARTS_PER_TYPE,
     add_test_parts,
@@ -29,6 +30,8 @@ RECOMMENDATION_KEY = "set_recommendation"
 RECOMMENDATION_ERROR_KEY = "set_recommendation_error"
 DETECTED_INVENTORY_KEY = "detected_part_inventory"
 RECOMMENDATION_TEST_KEY = "set_recommendation_test_mode"
+RECOMMENDATION_RANGE_KEY = "set_recommendation_range"
+RECOMMENDATION_QUERY_KEY = "set_recommendation_query"
 
 
 @dataclass
@@ -153,6 +156,7 @@ def resolve_result(selection: Selection, image: Image.Image | None,
             st.session_state[RECOMMENDATION_ERROR_KEY] = None
             st.session_state[DETECTED_INVENTORY_KEY] = {}
             st.session_state[RECOMMENDATION_TEST_KEY] = False
+            st.session_state[RECOMMENDATION_QUERY_KEY] = None
             detector = (load_model(selection.detector.path.as_posix())
                         if selection.detector else None)
             pairs = [(spec, load_model(spec.path.as_posix()))
@@ -169,9 +173,18 @@ def resolve_result(selection: Selection, image: Image.Image | None,
             inventory = {row["part"]: row["count"] for row in rows}
             st.session_state[DETECTED_INVENTORY_KEY] = inventory
             try:
-                st.session_state[RECOMMENDATION_KEY] = recommend_sets(inventory)
+                st.session_state[RECOMMENDATION_KEY] = recommend_sets(
+                    inventory,
+                    min_parts=1,
+                    max_parts=MAX_BUCKET_PARTS,
+                )
             except (RuntimeError, ValueError) as exc:
                 st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
+            st.session_state[RECOMMENDATION_QUERY_KEY] = (
+                tuple(sorted(inventory.items())),
+                1,
+                MAX_BUCKET_PARTS,
+            )
             st.session_state[SIGNATURE_KEY] = signature
 
     if st.session_state.get(SIGNATURE_KEY) != signature:
@@ -306,24 +319,52 @@ def render_recommendation() -> None:
     """Show complete Rebrickable set matches for the primary classifier."""
     st.subheader(f"Bauempfehlungen (bis zu {MAX_RECOMMENDATIONS})")
     detected_inventory = st.session_state.get(DETECTED_INVENTORY_KEY, {})
-    if detected_inventory and st.button(
+    if not detected_inventory:
+        st.info("Keine erkannten Teile zum Empfehlen.")
+        return
+
+    min_parts, max_parts = st.slider(
+        "Setgröße filtern (Teile)",
+        min_value=1,
+        max_value=MAX_BUCKET_PARTS,
+        value=(1, MAX_BUCKET_PARTS),
+        key=RECOMMENDATION_RANGE_KEY,
+        help="Nur Sets innerhalb dieser Teilezahl-Spanne berücksichtigen.",
+    )
+    if st.button(
         f"Test: +{TEST_PARTS_PER_TYPE} je erkannter Teilenummer",
         key="test_set_recommendation",
     ):
         st.session_state[RECOMMENDATION_TEST_KEY] = True
-        try:
-            st.session_state[RECOMMENDATION_KEY] = recommend_sets(
-                add_test_parts(detected_inventory)
-            )
-            st.session_state[RECOMMENDATION_ERROR_KEY] = None
-        except (RuntimeError, ValueError) as exc:
-            st.session_state[RECOMMENDATION_KEY] = None
-            st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
+        st.session_state[RECOMMENDATION_QUERY_KEY] = None
+
     if st.session_state.get(RECOMMENDATION_TEST_KEY):
         st.caption(
             f"Testbestand: +{TEST_PARTS_PER_TYPE} je erkannter Teilenummer. "
             "Die erkannten Mengen bleiben unverändert."
         )
+
+    recommendation_inventory = detected_inventory
+    if st.session_state.get(RECOMMENDATION_TEST_KEY):
+        recommendation_inventory = add_test_parts(detected_inventory)
+    query_key = (
+        tuple(sorted(recommendation_inventory.items())),
+        min_parts,
+        max_parts,
+    )
+    if query_key != st.session_state.get(RECOMMENDATION_QUERY_KEY):
+        try:
+            with st.spinner("Lokale Set-Suche läuft …"):
+                st.session_state[RECOMMENDATION_KEY] = recommend_sets(
+                    recommendation_inventory,
+                    min_parts=min_parts,
+                    max_parts=max_parts,
+                )
+            st.session_state[RECOMMENDATION_ERROR_KEY] = None
+        except (RuntimeError, ValueError) as exc:
+            st.session_state[RECOMMENDATION_KEY] = None
+            st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
+        st.session_state[RECOMMENDATION_QUERY_KEY] = query_key
 
     error = st.session_state.get(RECOMMENDATION_ERROR_KEY)
     if error:

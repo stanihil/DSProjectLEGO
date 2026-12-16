@@ -19,9 +19,11 @@ INVENTORIES_CSV = DATA_DIR / "inventories.csv"
 INVENTORY_PARTS_CSV = DATA_DIR / "inventory_parts.csv"
 INDEX_DB = DATA_DIR / ".set_recommender_index.sqlite3"
 
-MAX_BUCKET_PARTS = 60
+MAX_BUCKET_PARTS = 500
+MAX_EXACT_BUCKET_PARTS = 60
 MAX_RECOMMENDATIONS = 10
 TEST_PARTS_PER_TYPE = 20
+RANGE_BUCKETS = ((60, 100), (101, 200), (201, 300), (301, 400), (401, 500))
 INDEX_SCHEMA_VERSION = "1"
 _INDEX_LOCK = threading.Lock()
 
@@ -246,8 +248,13 @@ def _bucket_directory() -> Path:
     raise RuntimeError(f"Could not find the split set CSVs. Expected sets_1.csv in: {expected}")
 
 
-def _read_bucket(directory: Path, part_count: int) -> list[dict[str, str]]:
-    path = directory / f"sets_{part_count}.csv"
+def _read_bucket_file(
+    directory: Path,
+    filename: str,
+    min_parts: int,
+    max_parts: int,
+) -> list[dict[str, str]]:
+    path = directory / filename
     if not path.is_file():
         raise RuntimeError(f"Required set bucket is missing: {path}")
     try:
@@ -259,14 +266,70 @@ def _read_bucket(directory: Path, part_count: int) -> list[dict[str, str]]:
                 set_num = (row.get("set_num") or "").strip()
                 name = (row.get("name") or "").strip()
                 declared_count = _parse_integer(row.get("num_parts"), "num_parts", path, line)
-                if not set_num or declared_count != part_count:
+                if not set_num or not min_parts <= declared_count <= max_parts:
                     raise RuntimeError(
-                        f"Invalid set row in {path} at row {line}: expected {part_count} parts"
+                        f"Invalid set row in {path} at row {line}: expected "
+                        f"{min_parts}-{max_parts} parts"
                     )
                 rows.append({"set_num": set_num, "name": name, "num_parts": str(declared_count)})
             return rows
     except (OSError, csv.Error, UnicodeDecodeError) as exc:
         raise RuntimeError(f"Could not read set bucket {path}: {exc}") from exc
+
+
+def _read_bucket(directory: Path, part_count: int) -> list[dict[str, str]]:
+    return _read_bucket_file(
+        directory,
+        f"sets_{part_count}.csv",
+        part_count,
+        part_count,
+    )
+
+
+def _read_range_bucket(
+    directory: Path,
+    min_parts: int,
+    max_parts: int,
+) -> list[dict[str, str]]:
+    return _read_bucket_file(
+        directory,
+        f"sets_{min_parts}-{max_parts}.csv",
+        min_parts,
+        max_parts,
+    )
+
+
+def _candidate_sets(
+    directory: Path,
+    min_parts: int,
+    max_parts: int,
+    available_parts: int,
+) -> list[tuple[int, dict[str, str]]]:
+    candidate_max = min(max_parts, available_parts, MAX_BUCKET_PARTS)
+    if candidate_max < min_parts:
+        return []
+
+    candidates: list[tuple[int, dict[str, str]]] = []
+    exact_max = min(candidate_max, MAX_EXACT_BUCKET_PARTS)
+    for part_count in range(exact_max, min_parts - 1, -1):
+        candidates.extend(
+            (part_count, row)
+            for row in _read_bucket(directory, part_count)
+        )
+
+    for bucket_min, bucket_max in reversed(RANGE_BUCKETS):
+        selected_min = max(min_parts, bucket_min)
+        selected_max = min(candidate_max, bucket_max)
+        if selected_min > selected_max:
+            continue
+        candidates.extend(
+            (int(row["num_parts"]), row)
+            for row in _read_range_bucket(directory, bucket_min, bucket_max)
+            if selected_min <= int(row["num_parts"]) <= selected_max
+        )
+
+    candidates.sort(key=lambda item: item[0], reverse=True)
+    return candidates
 
 
 def add_test_parts(inventory: Mapping[str, int]) -> dict[str, int]:
@@ -281,60 +344,80 @@ def add_test_parts(inventory: Mapping[str, int]) -> dict[str, int]:
 def recommend_sets(
     inventory: Mapping[str, int],
     max_results: int = MAX_RECOMMENDATIONS,
+    min_parts: int = 1,
+    max_parts: int = MAX_BUCKET_PARTS,
 ) -> list[dict[str, Any]]:
-    """Return up to ``max_results`` complete sets, largest first."""
+    """Return up to ``max_results`` complete sets within the part-count range."""
     if (
         isinstance(max_results, bool)
         or not isinstance(max_results, int)
         or max_results < 1
     ):
         raise ValueError("max_results must be a positive integer.")
+    if (
+        isinstance(min_parts, bool)
+        or not isinstance(min_parts, int)
+        or min_parts < 1
+    ):
+        raise ValueError("min_parts must be a positive integer.")
+    if (
+        isinstance(max_parts, bool)
+        or not isinstance(max_parts, int)
+        or max_parts < min_parts
+        or max_parts > MAX_BUCKET_PARTS
+    ):
+        raise ValueError(
+            f"max_parts must be between min_parts and {MAX_BUCKET_PARTS}."
+        )
 
     available = _normalise_inventory(inventory)
     total_parts = sum(available.values())
-    if total_parts == 0:
+    if total_parts == 0 or min(total_parts, max_parts) < min_parts:
         return []
 
     directory = _bucket_directory()
     _ensure_index()
     connection = sqlite3.connect(INDEX_DB)
     try:
-        max_candidate_size = min(total_parts, MAX_BUCKET_PARTS)
         recommendations: list[dict[str, Any]] = []
         seen_set_nums: set[str] = set()
-        for part_count in range(max_candidate_size, 0, -1):
-            for candidate in _read_bucket(directory, part_count):
-                set_num = candidate["set_num"]
-                if set_num in seen_set_nums:
-                    continue
-                seen_set_nums.add(set_num)
-                inventory_row = connection.execute(
-                    "SELECT id, version FROM inventories "
-                    "WHERE set_num = ? ORDER BY version DESC, id DESC LIMIT 1",
-                    (set_num,),
-                ).fetchone()
-                if inventory_row is None:
-                    continue
-                inventory_id, version = inventory_row
-                required = dict(
-                    connection.execute(
-                        "SELECT part_num, quantity FROM part_counts WHERE inventory_id = ?",
-                        (inventory_id,),
-                    ).fetchall()
-                )
-                if required and all(
-                    available[part_num] >= quantity
-                    for part_num, quantity in required.items()
-                ):
-                    recommendations.append({
-                        "set_num": set_num,
-                        "name": candidate["name"],
-                        "num_parts": part_count,
-                        "inventory_version": version,
-                        "url": f"https://rebrickable.com/sets/{set_num}/1/",
-                    })
-                    if len(recommendations) >= max_results:
-                        return recommendations
+        for part_count, candidate in _candidate_sets(
+            directory,
+            min_parts,
+            max_parts,
+            total_parts,
+        ):
+            set_num = candidate["set_num"]
+            if set_num in seen_set_nums:
+                continue
+            seen_set_nums.add(set_num)
+            inventory_row = connection.execute(
+                "SELECT id, version FROM inventories "
+                "WHERE set_num = ? ORDER BY version DESC, id DESC LIMIT 1",
+                (set_num,),
+            ).fetchone()
+            if inventory_row is None:
+                continue
+            inventory_id, version = inventory_row
+            required = dict(
+                connection.execute(
+                    "SELECT part_num, quantity FROM part_counts WHERE inventory_id = ?",
+                    (inventory_id,),
+                ).fetchall()
+            )
+            if required and all(
+                available[part_num] >= quantity
+                for part_num, quantity in required.items()
+            ):
+                recommendations.append({
+                    "set_num": set_num,
+                    "name": candidate["name"],
+                    "num_parts": part_count,
+                    "inventory_version": version,
+                    "url": f"https://rebrickable.com/sets/{set_num}/1/",
+                })
+                if len(recommendations) >= max_results:
+                    return recommendations
         return recommendations
     except sqlite3.Error as exc:
         raise RuntimeError(f"Could not query the local Rebrickable index: {exc}") from exc

@@ -64,6 +64,8 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"id": 33, "version": 1, "set_num": "ONE-PART-2"},
                 {"id": 34, "version": 1, "set_num": "COMPLETE-20"},
                 {"id": 35, "version": 1, "set_num": "COMPLETE-60"},
+                {"id": 36, "version": 1, "set_num": "RANGE-150"},
+                {"id": 37, "version": 1, "set_num": "RANGE-450"},
             ],
         )
         self._write_csv(
@@ -81,6 +83,8 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"inventory_id": 33, "part_num": "3001", "color_id": 4, "quantity": 1, "is_spare": "false"},
                 {"inventory_id": 34, "part_num": "3001", "color_id": 4, "quantity": 20, "is_spare": "false"},
                 {"inventory_id": 35, "part_num": "3001", "color_id": 4, "quantity": 60, "is_spare": "false"},
+                {"inventory_id": 36, "part_num": "3001", "color_id": 4, "quantity": 150, "is_spare": "false"},
+                {"inventory_id": 37, "part_num": "3001", "color_id": 4, "quantity": 450, "is_spare": "false"},
             ],
         )
         self._write_bucket(
@@ -99,8 +103,20 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"set_num": "ONE-PART-2", "name": "Another One Part", "num_parts": 1},
             ],
         )
-        for part_count in range(3, recommender.MAX_BUCKET_PARTS + 1):
+        for part_count in range(3, recommender.MAX_EXACT_BUCKET_PARTS + 1):
             self._write_bucket(part_count, [])
+        for bucket_min, bucket_max in recommender.RANGE_BUCKETS:
+            self._write_range_bucket(bucket_min, bucket_max, [])
+        self._write_range_bucket(
+            101,
+            200,
+            [{"set_num": "RANGE-150", "name": "150 Part Build", "num_parts": 150}],
+        )
+        self._write_range_bucket(
+            401,
+            500,
+            [{"set_num": "RANGE-450", "name": "450 Part Build", "num_parts": 450}],
+        )
         self._write_bucket(
             20,
             [{"set_num": "COMPLETE-20", "name": "Twenty Part Build", "num_parts": 20}],
@@ -124,6 +140,18 @@ class LocalRecommenderTests(unittest.TestCase):
     def _write_bucket(self, part_count: int, rows: list[dict]) -> None:
         self._write_csv(
             self.bucket_dir / f"sets_{part_count}.csv",
+            ["set_num", "name", "year", "theme_id", "num_parts", "img_url"],
+            rows,
+        )
+
+    def _write_range_bucket(
+        self,
+        min_parts: int,
+        max_parts: int,
+        rows: list[dict],
+    ) -> None:
+        self._write_csv(
+            self.bucket_dir / f"sets_{min_parts}-{max_parts}.csv",
             ["set_num", "name", "year", "theme_id", "num_parts", "img_url"],
             rows,
         )
@@ -211,6 +239,40 @@ class LocalRecommenderTests(unittest.TestCase):
 
         self.assertEqual(recommendations[0]["set_num"], "COMPLETE-60")
         self.assertEqual(recommendations[0]["num_parts"], 60)
+
+    def test_reads_range_buckets_and_filters_by_selected_size(self) -> None:
+        recommendations = recommender.recommend_sets({"3001": 500})
+        filtered = recommender.recommend_sets(
+            {"3001": 500},
+            min_parts=101,
+            max_parts=200,
+        )
+
+        self.assertEqual(recommendations[0]["set_num"], "RANGE-450")
+        self.assertEqual(
+            [row["set_num"] for row in filtered],
+            ["RANGE-150"],
+        )
+
+    def test_selected_minimum_above_available_parts_returns_no_matches(self) -> None:
+        self.assertEqual(
+            recommender.recommend_sets(
+                {"3001": 2},
+                min_parts=100,
+                max_parts=200,
+            ),
+            [],
+        )
+
+    def test_missing_selected_range_bucket_reports_actionable_error(self) -> None:
+        (self.bucket_dir / "sets_101-200.csv").unlink()
+
+        with self.assertRaisesRegex(RuntimeError, "bucket is missing"):
+            recommender.recommend_sets(
+                {"3001": 200},
+                min_parts=101,
+                max_parts=200,
+            )
 
     def test_empty_inventory_returns_no_recommendations(self) -> None:
         self.assertEqual(recommender.recommend_sets({}), [])

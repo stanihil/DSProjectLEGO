@@ -67,7 +67,8 @@ Phone image of LEGO pile
 - Filter low-confidence detections using a documented threshold.
 - Aggregate detections by part number and estimate quantities.
 - Validate part IDs and quantities before matching.
-- Use the prepared 1–60 part-count CSV buckets to select candidate sets.
+- Use exact-size and range CSV buckets through 500 parts, filtered by the UI's
+  selected set-size range, to select candidate sets.
 - Resolve each set to its latest inventory version and compare non-spare
   `inventory_parts.csv` quantities grouped by part number; ignore colors and minifigs.
 - Cache the local inventory index and rebuild it when source CSVs change.

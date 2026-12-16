@@ -142,12 +142,15 @@ Foto.
 Nach der Klassifikation werden die Teilenummern und Mengen des primären Modells
 mit den lokalen Rebrickable-Dateien unter
 `helper/set_recommender/rebrickable_all_downloads/` verglichen. Kandidaten
-kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–60 Teile). Pro Set
-wird die höchste Inventarversion aus `inventories.csv` gewählt. Nicht-Ersatzteile
-aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
-werden ignoriert. Es werden bis zu 10 vollständige Sets empfohlen, zuerst die
-mit der höchsten Teilezahl. Die Obergrenze ist über `MAX_RECOMMENDATIONS` in
-`webapp/core/recommender.py` einstellbar.
+kommen aus `seperate set csvs/`: exakte Buckets decken 1–60 Teile ab, danach
+folgen die Größenbereiche 60–100, 101–200, 201–300, 301–400 und 401–500. Pro
+Set wird die höchste Inventarversion aus `inventories.csv` gewählt.
+Nicht-Ersatzteile aus `inventory_parts.csv` werden nach Teilenummer summiert;
+Farben und Minifigs werden ignoriert. Es werden bis zu 10 vollständige Sets
+empfohlen, zuerst die mit der höchsten Teilezahl. Die Obergrenze ist über
+`MAX_RECOMMENDATIONS` in `webapp/core/recommender.py` einstellbar.
+Über den Größenregler lässt sich der Teilezahlbereich zwischen 1 und 500
+eingrenzen; standardmäßig ist der gesamte Bereich aktiv.
 Der Test-Button addiert für eine zusätzliche Empfehlungssuche 20 Teile zu jeder
 erkannten Teilenummer; die erkannten Mengen selbst werden nicht verändert.
 
