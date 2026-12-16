@@ -15,10 +15,13 @@ from ..core.config import UPLOAD_TYPES
 from ..core.image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_bytes
 from ..core.models_registry import ModelSpec
 from ..core.pipeline import PipelineResult
+from ..core.recommender import recommend_set
 from .controls import Selection
 
 RESULT_KEY = "pipeline_result"
 SIGNATURE_KEY = "pipeline_signature"
+RECOMMENDATION_KEY = "set_recommendation"
+RECOMMENDATION_ERROR_KEY = "set_recommendation_error"
 
 
 @dataclass
@@ -138,7 +141,9 @@ def resolve_result(selection: Selection, image: Image.Image | None,
     signature = _signature(selection, image_id)
 
     if start and image is not None and selection.classifiers:
-        with st.spinner("Detection, Zuschnitt und Klassifikation laufen …"):
+        with st.spinner("Detection, Zuschnitt, Klassifikation und lokale Set-Suche laufen …"):
+            st.session_state[RECOMMENDATION_KEY] = None
+            st.session_state[RECOMMENDATION_ERROR_KEY] = None
             detector = (load_model(selection.detector.path.as_posix())
                         if selection.detector else None)
             pairs = [(spec, load_model(spec.path.as_posix()))
@@ -150,6 +155,13 @@ def resolve_result(selection: Selection, image: Image.Image | None,
                 classifiers=pairs,
                 settings=selection.settings,
             )
+            primary = selection.classifiers[0]
+            rows = pipeline.part_counts(st.session_state[RESULT_KEY], primary.key)
+            inventory = {row["part"]: row["count"] for row in rows}
+            try:
+                st.session_state[RECOMMENDATION_KEY] = recommend_set(inventory)
+            except (RuntimeError, ValueError) as exc:
+                st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
             st.session_state[SIGNATURE_KEY] = signature
 
     if st.session_state.get(SIGNATURE_KEY) != signature:
@@ -277,6 +289,29 @@ def render_parts(result: PipelineResult, selection: Selection, compact: bool = F
                 width="stretch",
                 height=min(340, 38 + 35 * len(table)),
             )
+    render_recommendation()
+
+
+def render_recommendation() -> None:
+    """Show the primary classifier's complete Rebrickable set match."""
+    st.subheader("Bauempfehlung")
+    error = st.session_state.get(RECOMMENDATION_ERROR_KEY)
+    if error:
+        st.error(f"Lokale Set-Suche fehlgeschlagen: {error}")
+        return
+
+    recommendation = st.session_state.get(RECOMMENDATION_KEY)
+    if recommendation is None:
+        st.info("Kein vollständiger Bausatz passt zu den erkannten Teilen.")
+        return
+
+    st.markdown(
+        f"**[{html.escape(recommendation['name'])}]"
+        f"({html.escape(recommendation['url'])})** "
+        f"({html.escape(recommendation['set_num'])})"
+    )
+    if recommendation.get("num_parts") is not None:
+        st.caption(f"{recommendation['num_parts']} Teile · Farben ignoriert")
 
 
 def render_crops(result: PipelineResult, selection: Selection,

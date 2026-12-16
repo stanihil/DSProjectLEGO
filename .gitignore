@@ -40,3 +40,5 @@ projectV1/rebrickable_apikey.txt
 presentation/*
 all_downloads/
 rebrickable_csv/
+/helper/set_recommender/rebrickable_all_downloads/.set_recommender_index.sqlite3
+/helper/set_recommender/rebrickable_all_downloads/.set_recommender_index_*.sqlite3

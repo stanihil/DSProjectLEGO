@@ -7,7 +7,7 @@ Phone image of LEGO pile
         -> YOLO detection and part-number classification
         -> confidence filtering and duplicate aggregation
         -> inventory: {part_id, quantity}
-        -> Rebrickable set/inventory query
+        -> local Rebrickable CSV inventory lookup
         -> buildable LEGO set recommendations
 ```
 
@@ -23,7 +23,7 @@ Phone image of LEGO pile
 | WP6 | Domain adaptation | Fine-tuned real-image model | Performance on real photos is measured before and after fine-tuning |
 | WP7 | Evaluation | Experiment comparison | Results include detection metrics, per-class analysis, error examples, and limitations |
 | WP8 | Inventory processing | Part aggregation module | Detections become validated part IDs and quantities in a structured format |
-| WP9 | Set matching | Rebrickable integration | The system returns sets whose required quantities are covered by the inventory |
+| WP9 | Set matching | Local Rebrickable CSV matcher | The system returns sets whose required quantities are covered by the inventory |
 | WP10 | Live prototype | Lightweight web interface | A user can upload an image and view detections, inventory, and recommendations |
 | WP11 | Documentation and presentation | Final README, report, and demo | Another team member can run the project and explain the results in 10-15 minutes |
 
@@ -66,9 +66,11 @@ Phone image of LEGO pile
 
 - Filter low-confidence detections using a documented threshold.
 - Aggregate detections by part number and estimate quantities.
-- Validate part IDs and quantities before making an API request.
-- Investigate the Rebrickable API endpoints and authentication/rate-limit requirements.
-- Compare the detected inventory against set inventories, respecting required quantities.
+- Validate part IDs and quantities before matching.
+- Use the prepared 1–12 part-count CSV buckets to select candidate sets.
+- Resolve each set to its latest inventory version and compare non-spare
+  `inventory_parts.csv` quantities grouped by part number; ignore colors and minifigs.
+- Cache the local inventory index and rebuild it when source CSVs change.
 - Define how incomplete matches and uncertain detections are presented to the user.
 
 **Exit criterion:** A known inventory produces deterministic set-matching results, including a clear response when no complete set is found.
@@ -100,7 +102,7 @@ Phone image of LEGO pile
 - Number of false detections in a typical pile
 - Quantity accuracy after aggregating detections
 - Percentage of known inventories for which the correct buildable sets are returned
-- API response time and behavior under errors or rate limits
+- Local inventory-index build time and set-lookup time
 
 Every experiment should record its dataset split, model configuration, preprocessing, random seed where applicable, metrics, and representative failure cases.
 
@@ -113,7 +115,7 @@ Every experiment should record its dataset split, model configuration, preproces
 | Bricks overlap in a pile | Missed or merged detections | Use object detection, include overlap examples, and report occlusion-specific results |
 | 447 classes are difficult to distinguish | Confusion between similar parts | Use official part IDs, inspect confusion matrices, and consider a scoped prototype class set |
 | Limited real images | Overfitting during fine-tuning | Split by capture session, augment carefully, and keep an untouched test set |
-| API limits or unavailable network | Demo failure | Cache example responses and provide a local demo fallback |
+| Incomplete or stale downloaded inventory data | Incorrect/no set matches | Verify source CSVs and rebuild the local index when inputs change |
 | Dataset or image licensing restrictions | Cannot redistribute data | Document licenses and keep large or restricted assets outside Git |
 
 ## 6. Milestones
@@ -139,6 +141,6 @@ The project is complete when:
 - A reproducible YOLO training or inference workflow exists.
 - The model is evaluated separately on rendered and real photographs.
 - Detected part numbers are aggregated into quantities.
-- The Rebrickable process returns quantity-aware set matches or a clear no-match result.
+- The local Rebrickable CSV process returns quantity-aware set matches or a clear no-match result.
 - A user can run the live demo from an image upload.
 - The presentation explains the method, evidence-based evaluation, limitations, and functionality.

@@ -137,6 +137,21 @@ Metriken in der Auswahl (z. B. `Top-1 0.93`) kommen aus dem Sidecar und
 gelten für den jeweiligen Validierungssplit, **nicht** für das hochgeladene
 Foto.
 
+## Set-Empfehlung
+
+Nach der Klassifikation werden die Teilenummern und Mengen des primären Modells
+mit den lokalen Rebrickable-Dateien unter
+`helper/set_recommender/rebrickable_all_downloads/` verglichen. Kandidaten
+kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–12 Teile). Pro Set
+wird die höchste Inventarversion aus `inventories.csv` gewählt. Nicht-Ersatzteile
+aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
+werden ignoriert.
+
+Beim ersten Aufruf wird ein lokaler SQLite-Index aus `inventories.csv` und
+`inventory_parts.csv` erstellt. Weitere Suchen verwenden diesen Index; wenn
+sich eine Quelldatei ändert, wird er neu aufgebaut. Es sind weder API-Key noch
+Netzwerkzugriff nötig.
+
 ## Einstellungen
 
 | Einstellung | Default | Wirkung |

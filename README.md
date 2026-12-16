@@ -4,7 +4,7 @@
 
 This project develops a data-science prototype that identifies individual LEGO bricks in an image of a pile, classifies them by official LEGO part number, and finds LEGO sets that can be built from the detected inventory. The project follows the complete workflow from understanding the problem and preparing data to training, evaluating, and demonstrating a working solution.
 
-The current implementation direction is a YOLO-based object-detection model, trained first on the available public dataset and later adapted to real-world images. Detected part numbers and estimated quantities will be passed to the Rebrickable API for set matching.
+The current implementation direction is a YOLO-based object-detection model, trained first on the available public dataset and later adapted to real-world images. Detected part numbers and estimated quantities are matched against downloaded Rebrickable set inventories.
 
 ## Problem Statement
 
@@ -27,7 +27,7 @@ The intended input is a phone photograph of a bag or collection of LEGO bricks. 
 - Develop and evaluate a YOLO object-detection model.
 - Adapt the model to the domain gap between rendered training data and real photographs.
 - Evaluate all relevant approaches using documented metrics.
-- Connect detected part numbers and quantities to the Rebrickable API.
+- Connect detected part numbers and quantities to Rebrickable set inventory data.
 - Combine the recognition and set-matching components into a working prototype.
 - Present the current status, technical choices, quality, and functionality.
 
@@ -102,7 +102,7 @@ The prototype should allow a user to provide an image and receive interpretable 
 1. Image input.
 2. Recognition results.
 3. Detected part numbers, quantities, and confidence values.
-4. A structured inventory sent to the Rebrickable API.
+4. A structured inventory matched against local Rebrickable set data.
 5. LEGO sets that can be built with the detected pieces.
 
 The planned interface is a lightweight web application, for example Streamlit.
@@ -113,6 +113,24 @@ user agent, takes a photo (upload or camera), runs detection → box cropping �
 classification, and lists the detected part numbers with quantities and
 confidence. Models are picked from [`MODELS/`](MODELS/README.md); no path is
 hard-coded.
+
+After analysis, the shared UI result flow uses
+`projectV1/UI/webapp/core/recommender.py` to find one complete set in the local
+Rebrickable downloads. Candidate sets come from
+`helper/set_recommender/rebrickable_all_downloads/seperate set csvs/`; set
+inventories are joined through `inventories.csv` and `inventory_parts.csv`.
+Matching groups by part number, ignores color and spare parts, and excludes
+minifigs. A local SQLite index is created automatically on first use and
+rebuilt when the source inventory CSVs change. Only the supplied 1–12 part
+candidate buckets are searched. No API key or network request is needed.
+
+The standalone helper accepts a JSON inventory file:
+
+```powershell
+python helper/set_recommender/set_recommender inventory.json
+```
+
+For example, `inventory.json` can contain `{"3001": 2, "3003": 1}`.
 
 ```bash
 ./projectV1/UI/run_app.sh              # HTTP, reachable in the local network
@@ -145,10 +163,10 @@ The currently selected technologies are:
 - **YOLO:** Object-detection model and training framework.
 - **Faster R-CNN:** Initial two-stage object-detection prototype for comparison with YOLO.
 - **Git:** Source-code versioning and collaboration.
-- **Rebrickable API:** LEGO part and set data for the subsequent matching process.
+- **Rebrickable downloads:** Local set and inventory CSVs for quantity-aware matching.
 - **Streamlit:** Lightweight live-demo interface (`projectV1/UI/`).
 
-The exact Python packages, model variant, and API endpoints will be recorded as implementation decisions are made.
+The exact Python packages, model variant, and local data files will be recorded as implementation decisions are made.
 
 ## Faster R-CNN prototype
 
@@ -265,7 +283,7 @@ The year for these dates should be confirmed with the course schedule.
 - [x] Initial task requirements documented
 - [x] Dataset selected and reference recorded
 - [x] YOLO selected as the initial detection framework
-- [x] Rebrickable API selected for the subsequent process
+- [x] Rebrickable set data selected for the subsequent process
 - [x] Git repository and development environment setup started
 - [x] Supplemental image collection added with part-number folder labels
 - [x] Executable Faster R-CNN prototype added
@@ -273,7 +291,7 @@ The year for these dates should be confirmed with the course schedule.
 - [ ] Supplemental images annotated and split for training, validation, and testing
 - [ ] First YOLO transfer-learning run completed
 - [ ] Evaluation protocol and results documented
-- [ ] Rebrickable inventory and set-matching integration implemented
+- [x] Rebrickable inventory and set-matching integration implemented
 - [x] Lightweight live-demo interface implemented (`projectV1/UI/`)
 - [ ] Working prototype integrated
 - [ ] Presentation prepared
