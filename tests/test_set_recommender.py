@@ -54,6 +54,7 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"id": 32, "version": 1, "set_num": "COMPLETE-3"},
                 {"id": 33, "version": 1, "set_num": "ONE-PART-2"},
                 {"id": 34, "version": 1, "set_num": "COMPLETE-20"},
+                {"id": 35, "version": 1, "set_num": "COMPLETE-60"},
             ],
         )
         self._write_csv(
@@ -70,6 +71,7 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"inventory_id": 32, "part_num": "3001", "color_id": 14, "quantity": 2, "is_spare": "false"},
                 {"inventory_id": 33, "part_num": "3001", "color_id": 4, "quantity": 1, "is_spare": "false"},
                 {"inventory_id": 34, "part_num": "3001", "color_id": 4, "quantity": 20, "is_spare": "false"},
+                {"inventory_id": 35, "part_num": "3001", "color_id": 4, "quantity": 60, "is_spare": "false"},
             ],
         )
         self._write_bucket(
@@ -93,6 +95,10 @@ class LocalRecommenderTests(unittest.TestCase):
         self._write_bucket(
             20,
             [{"set_num": "COMPLETE-20", "name": "Twenty Part Build", "num_parts": 20}],
+        )
+        self._write_bucket(
+            60,
+            [{"set_num": "COMPLETE-60", "name": "Sixty Part Build", "num_parts": 60}],
         )
 
     def tearDown(self) -> None:
@@ -191,11 +197,11 @@ class LocalRecommenderTests(unittest.TestCase):
             ["COMPLETE-1", "COMPLETE-2"],
         )
 
-    def test_searches_buckets_up_to_twenty_parts(self) -> None:
-        recommendations = recommender.recommend_sets({"3001": 20})
+    def test_searches_buckets_up_to_sixty_parts(self) -> None:
+        recommendations = recommender.recommend_sets({"3001": 60})
 
-        self.assertEqual(recommendations[0]["set_num"], "COMPLETE-20")
-        self.assertEqual(recommendations[0]["num_parts"], 20)
+        self.assertEqual(recommendations[0]["set_num"], "COMPLETE-60")
+        self.assertEqual(recommendations[0]["num_parts"], 60)
 
     def test_empty_inventory_returns_no_recommendations(self) -> None:
         self.assertEqual(recommender.recommend_sets({}), [])

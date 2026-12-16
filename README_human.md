@@ -30,7 +30,7 @@ The Streamlit UI connects the detected part list to
 and quantities; colors, spare parts, and minifigs are ignored. A SQLite index
 is built automatically the first time and refreshed if the inventory CSV
 files change. No API key or network connection is required. Candidate sets
-are searched largest-first within the supplied 1–20 part buckets. Change
+are searched largest-first within the supplied 1–60 part buckets. Change
 `MAX_RECOMMENDATIONS` in `webapp/core/recommender.py` to adjust the result
 limit.
 
