@@ -26,11 +26,13 @@ cassify bricks from individual images
 ## set recommendation
 The Streamlit UI connects the detected part list to
 `projectV1/UI/webapp/core/recommender.py`. It searches the local
-`rebrickable_all_downloads` CSVs for one complete set using part numbers and
-quantities; colors, spare parts, and minifigs are ignored. A SQLite index is
-built automatically the first time and refreshed if the inventory CSV files
-change. No API key or network connection is required. Candidate sets are
-currently limited to the supplied buckets for 1–12 parts.
+`rebrickable_all_downloads` CSVs for up to 10 complete sets using part numbers
+and quantities; colors, spare parts, and minifigs are ignored. A SQLite index
+is built automatically the first time and refreshed if the inventory CSV
+files change. No API key or network connection is required. Candidate sets
+are searched largest-first within the supplied 1–12 part buckets. Change
+`MAX_RECOMMENDATIONS` in `webapp/core/recommender.py` to adjust the result
+limit.
 
 The standalone command expects a JSON file mapping part numbers to quantities:
 

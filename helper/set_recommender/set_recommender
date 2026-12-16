@@ -11,7 +11,7 @@ UI_DIR = ROOT / "projectV1" / "UI"
 if str(UI_DIR) not in sys.path:
     sys.path.insert(0, str(UI_DIR))
 
-from webapp.core.recommender import recommend_set
+from webapp.core.recommender import recommend_sets
 
 
 def main() -> None:
@@ -27,7 +27,7 @@ def main() -> None:
         inventory = json.loads(args.inventory.read_text(encoding="utf-8"))
         if not isinstance(inventory, dict):
             raise ValueError("Inventory JSON must be an object of part numbers and quantities.")
-        result = recommend_set(inventory)
+        result = recommend_sets(inventory)
     except (OSError, RuntimeError, ValueError) as exc:
         parser.error(str(exc))
 

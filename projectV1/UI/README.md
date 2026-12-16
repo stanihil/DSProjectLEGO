@@ -145,7 +145,9 @@ mit den lokalen Rebrickable-Dateien unter
 kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–12 Teile). Pro Set
 wird die höchste Inventarversion aus `inventories.csv` gewählt. Nicht-Ersatzteile
 aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
-werden ignoriert.
+werden ignoriert. Es werden bis zu 10 vollständige Sets empfohlen, zuerst die
+mit der höchsten Teilezahl. Die Obergrenze ist über `MAX_RECOMMENDATIONS` in
+`webapp/core/recommender.py` einstellbar.
 
 Beim ersten Aufruf wird ein lokaler SQLite-Index aus `inventories.csv` und
 `inventory_parts.csv` erstellt. Weitere Suchen verwenden diesen Index; wenn

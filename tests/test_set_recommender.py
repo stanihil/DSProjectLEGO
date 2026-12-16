@@ -50,6 +50,9 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"id": 11, "version": 2, "set_num": "COMPLETE-1"},
                 {"id": 20, "version": 1, "set_num": "INCOMPLETE-1"},
                 {"id": 30, "version": 1, "set_num": "ONE-PART-1"},
+                {"id": 31, "version": 1, "set_num": "COMPLETE-2"},
+                {"id": 32, "version": 1, "set_num": "COMPLETE-3"},
+                {"id": 33, "version": 1, "set_num": "ONE-PART-2"},
             ],
         )
         self._write_csv(
@@ -62,6 +65,9 @@ class LocalRecommenderTests(unittest.TestCase):
                 {"inventory_id": 11, "part_num": "3002", "color_id": 4, "quantity": 3, "is_spare": "true"},
                 {"inventory_id": 20, "part_num": "3002", "color_id": 4, "quantity": 2, "is_spare": "false"},
                 {"inventory_id": 30, "part_num": "3002", "color_id": 14, "quantity": 1, "is_spare": "false"},
+                {"inventory_id": 31, "part_num": "3001", "color_id": 4, "quantity": 2, "is_spare": "false"},
+                {"inventory_id": 32, "part_num": "3001", "color_id": 14, "quantity": 2, "is_spare": "false"},
+                {"inventory_id": 33, "part_num": "3001", "color_id": 4, "quantity": 1, "is_spare": "false"},
             ],
         )
         self._write_bucket(
@@ -69,11 +75,16 @@ class LocalRecommenderTests(unittest.TestCase):
             [
                 {"set_num": "INCOMPLETE-1", "name": "Incomplete", "num_parts": 2},
                 {"set_num": "COMPLETE-1", "name": "Complete Build", "num_parts": 2},
+                {"set_num": "COMPLETE-2", "name": "Second Build", "num_parts": 2},
+                {"set_num": "COMPLETE-3", "name": "Third Build", "num_parts": 2},
             ],
         )
         self._write_bucket(
             1,
-            [{"set_num": "ONE-PART-1", "name": "One Part", "num_parts": 1}],
+            [
+                {"set_num": "ONE-PART-1", "name": "One Part", "num_parts": 1},
+                {"set_num": "ONE-PART-2", "name": "Another One Part", "num_parts": 1},
+            ],
         )
         for part_count in range(3, recommender.MAX_BUCKET_PARTS + 1):
             self._write_bucket(part_count, [])
@@ -96,11 +107,11 @@ class LocalRecommenderTests(unittest.TestCase):
             rows,
         )
 
-    def test_returns_largest_complete_build_using_latest_inventory_and_ignores_color(self) -> None:
-        recommendation = recommender.recommend_set({"3001": 2})
+    def test_returns_complete_builds_largest_first_using_latest_inventory(self) -> None:
+        recommendations = recommender.recommend_sets({"3001": 2})
 
         self.assertEqual(
-            recommendation,
+            recommendations[0],
             {
                 "set_num": "COMPLETE-1",
                 "name": "Complete Build",
@@ -109,10 +120,15 @@ class LocalRecommenderTests(unittest.TestCase):
                 "url": "https://rebrickable.com/sets/COMPLETE-1/1/",
             },
         )
+        self.assertEqual(
+            [row["set_num"] for row in recommendations],
+            ["COMPLETE-1", "COMPLETE-2", "COMPLETE-3", "ONE-PART-2"],
+        )
+        self.assertEqual([row["num_parts"] for row in recommendations], [2, 2, 2, 1])
         self.assertTrue(self.index_db.is_file())
 
     def test_ignores_spare_parts_when_checking_availability(self) -> None:
-        recommender.recommend_set({"3001": 2})
+        recommender.recommend_sets({"3001": 2})
         connection = sqlite3.connect(self.index_db)
         try:
             parts = dict(
@@ -125,34 +141,52 @@ class LocalRecommenderTests(unittest.TestCase):
         self.assertEqual(parts, {"3001": 2})
 
     def test_falls_back_to_smaller_complete_bucket(self) -> None:
-        recommendation = recommender.recommend_set({"3001": 1, "3002": 1})
+        recommendations = recommender.recommend_sets({"3001": 1, "3002": 1})
 
-        self.assertEqual(recommendation["set_num"], "ONE-PART-1")
+        self.assertEqual(recommendations[0]["set_num"], "ONE-PART-1")
 
-    def test_returns_none_when_no_candidate_is_buildable(self) -> None:
-        self.assertIsNone(recommender.recommend_set({"9999": 2}))
+    def test_returns_empty_list_when_no_candidate_is_buildable(self) -> None:
+        self.assertEqual(recommender.recommend_sets({"9999": 2}), [])
 
     def test_does_not_read_candidate_buckets_larger_than_inventory(self) -> None:
-        recommendation = recommender.recommend_set({"3002": 1})
+        recommendations = recommender.recommend_sets({"3002": 1})
 
-        self.assertEqual(recommendation["set_num"], "ONE-PART-1")
+        self.assertEqual(
+            [row["set_num"] for row in recommendations], ["ONE-PART-1"]
+        )
 
     def test_cache_is_rebuilt_when_inventory_source_changes(self) -> None:
+        self._write_bucket(
+            2,
+            [{"set_num": "COMPLETE-1", "name": "Complete Build", "num_parts": 2}],
+        )
+        self._write_bucket(1, [])
         self.assertEqual(
-            recommender.recommend_set({"3001": 2})["set_num"], "COMPLETE-1"
+            recommender.recommend_sets({"3001": 2})[0]["set_num"], "COMPLETE-1"
         )
         with self.inventory_parts_csv.open("a", encoding="utf-8", newline="") as stream:
             writer = csv.writer(stream)
             writer.writerow([11, "3001", 21, 1, "false"])
 
-        recommendation = recommender.recommend_set({"3001": 2})
+        recommendations = recommender.recommend_sets({"3001": 2})
 
-        self.assertIsNone(recommendation)
+        self.assertEqual(recommendations, [])
 
     def test_missing_bucket_reports_actionable_error(self) -> None:
         (self.bucket_dir / "sets_2.csv").unlink()
         with self.assertRaisesRegex(RuntimeError, "bucket is missing"):
-            recommender.recommend_set({"3001": 2})
+            recommender.recommend_sets({"3001": 2})
+
+    def test_respects_configurable_maximum(self) -> None:
+        recommendations = recommender.recommend_sets({"3001": 2}, max_results=2)
+
+        self.assertEqual(
+            [row["set_num"] for row in recommendations],
+            ["COMPLETE-1", "COMPLETE-2"],
+        )
+
+    def test_empty_inventory_returns_no_recommendations(self) -> None:
+        self.assertEqual(recommender.recommend_sets({}), [])
 
 
 if __name__ == "__main__":

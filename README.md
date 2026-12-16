@@ -115,14 +115,16 @@ confidence. Models are picked from [`MODELS/`](MODELS/README.md); no path is
 hard-coded.
 
 After analysis, the shared UI result flow uses
-`projectV1/UI/webapp/core/recommender.py` to find one complete set in the local
-Rebrickable downloads. Candidate sets come from
+`projectV1/UI/webapp/core/recommender.py` to find up to 10 complete sets in the
+local Rebrickable downloads. Candidate sets come from
 `helper/set_recommender/rebrickable_all_downloads/seperate set csvs/`; set
 inventories are joined through `inventories.csv` and `inventory_parts.csv`.
 Matching groups by part number, ignores color and spare parts, and excludes
 minifigs. A local SQLite index is created automatically on first use and
 rebuilt when the source inventory CSVs change. Only the supplied 1–12 part
-candidate buckets are searched. No API key or network request is needed.
+candidate buckets are searched, largest first. The limit is configurable with
+`MAX_RECOMMENDATIONS` in `webapp/core/recommender.py`. No API key or network
+request is needed.
 
 The standalone helper accepts a JSON inventory file:
 

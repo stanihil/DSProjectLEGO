@@ -15,7 +15,7 @@ from ..core.config import UPLOAD_TYPES
 from ..core.image_io import ImageFormatError, is_heic, normalize_image, to_jpeg_bytes
 from ..core.models_registry import ModelSpec
 from ..core.pipeline import PipelineResult
-from ..core.recommender import recommend_set
+from ..core.recommender import MAX_RECOMMENDATIONS, recommend_sets
 from .controls import Selection
 
 RESULT_KEY = "pipeline_result"
@@ -159,7 +159,7 @@ def resolve_result(selection: Selection, image: Image.Image | None,
             rows = pipeline.part_counts(st.session_state[RESULT_KEY], primary.key)
             inventory = {row["part"]: row["count"] for row in rows}
             try:
-                st.session_state[RECOMMENDATION_KEY] = recommend_set(inventory)
+                st.session_state[RECOMMENDATION_KEY] = recommend_sets(inventory)
             except (RuntimeError, ValueError) as exc:
                 st.session_state[RECOMMENDATION_ERROR_KEY] = str(exc)
             st.session_state[SIGNATURE_KEY] = signature
@@ -293,25 +293,28 @@ def render_parts(result: PipelineResult, selection: Selection, compact: bool = F
 
 
 def render_recommendation() -> None:
-    """Show the primary classifier's complete Rebrickable set match."""
-    st.subheader("Bauempfehlung")
+    """Show complete Rebrickable set matches for the primary classifier."""
+    st.subheader(f"Bauempfehlungen (bis zu {MAX_RECOMMENDATIONS})")
     error = st.session_state.get(RECOMMENDATION_ERROR_KEY)
     if error:
         st.error(f"Lokale Set-Suche fehlgeschlagen: {error}")
         return
 
-    recommendation = st.session_state.get(RECOMMENDATION_KEY)
-    if recommendation is None:
+    recommendations = st.session_state.get(RECOMMENDATION_KEY) or []
+    if isinstance(recommendations, dict):
+        recommendations = [recommendations]
+    if not recommendations:
         st.info("Kein vollständiger Bausatz passt zu den erkannten Teilen.")
         return
 
-    st.markdown(
-        f"**[{html.escape(recommendation['name'])}]"
-        f"({html.escape(recommendation['url'])})** "
-        f"({html.escape(recommendation['set_num'])})"
-    )
-    if recommendation.get("num_parts") is not None:
-        st.caption(f"{recommendation['num_parts']} Teile · Farben ignoriert")
+    for index, recommendation in enumerate(recommendations, start=1):
+        st.markdown(
+            f"{index}. **[{html.escape(recommendation['name'])}]"
+            f"({html.escape(recommendation['url'])})** "
+            f"({html.escape(recommendation['set_num'])})"
+        )
+        if recommendation.get("num_parts") is not None:
+            st.caption(f"{recommendation['num_parts']} Teile · Farben ignoriert")
 
 
 def render_crops(result: PipelineResult, selection: Selection,

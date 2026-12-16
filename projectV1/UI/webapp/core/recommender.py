@@ -20,6 +20,7 @@ INVENTORY_PARTS_CSV = DATA_DIR / "inventory_parts.csv"
 INDEX_DB = DATA_DIR / ".set_recommender_index.sqlite3"
 
 MAX_BUCKET_PARTS = 12
+MAX_RECOMMENDATIONS = 10
 INDEX_SCHEMA_VERSION = "1"
 _INDEX_LOCK = threading.Lock()
 
@@ -267,24 +268,40 @@ def _read_bucket(directory: Path, part_count: int) -> list[dict[str, str]]:
         raise RuntimeError(f"Could not read set bucket {path}: {exc}") from exc
 
 
-def recommend_set(inventory: Mapping[str, int]) -> dict[str, Any] | None:
-    """Return the largest complete set (up to 12 parts), ignoring color/minifigs."""
+def recommend_sets(
+    inventory: Mapping[str, int],
+    max_results: int = MAX_RECOMMENDATIONS,
+) -> list[dict[str, Any]]:
+    """Return up to ``max_results`` complete sets, largest first."""
+    if (
+        isinstance(max_results, bool)
+        or not isinstance(max_results, int)
+        or max_results < 1
+    ):
+        raise ValueError("max_results must be a positive integer.")
+
     available = _normalise_inventory(inventory)
     total_parts = sum(available.values())
     if total_parts == 0:
-        return None
+        return []
 
     directory = _bucket_directory()
     _ensure_index()
     connection = sqlite3.connect(INDEX_DB)
     try:
         max_candidate_size = min(total_parts, MAX_BUCKET_PARTS)
+        recommendations: list[dict[str, Any]] = []
+        seen_set_nums: set[str] = set()
         for part_count in range(max_candidate_size, 0, -1):
             for candidate in _read_bucket(directory, part_count):
+                set_num = candidate["set_num"]
+                if set_num in seen_set_nums:
+                    continue
+                seen_set_nums.add(set_num)
                 inventory_row = connection.execute(
                     "SELECT id, version FROM inventories "
                     "WHERE set_num = ? ORDER BY version DESC, id DESC LIMIT 1",
-                    (candidate["set_num"],),
+                    (set_num,),
                 ).fetchone()
                 if inventory_row is None:
                     continue
@@ -299,15 +316,16 @@ def recommend_set(inventory: Mapping[str, int]) -> dict[str, Any] | None:
                     available[part_num] >= quantity
                     for part_num, quantity in required.items()
                 ):
-                    set_num = candidate["set_num"]
-                    return {
+                    recommendations.append({
                         "set_num": set_num,
                         "name": candidate["name"],
                         "num_parts": part_count,
                         "inventory_version": version,
                         "url": f"https://rebrickable.com/sets/{set_num}/1/",
-                    }
-        return None
+                    })
+                    if len(recommendations) >= max_results:
+                        return recommendations
+        return recommendations
     except sqlite3.Error as exc:
         raise RuntimeError(f"Could not query the local Rebrickable index: {exc}") from exc
     finally:
