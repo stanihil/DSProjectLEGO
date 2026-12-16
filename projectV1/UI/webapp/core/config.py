@@ -36,7 +36,7 @@ UPLOAD_TYPES = [
 DET_CONF = 0.25
 DET_IOU = 0.70
 CROP_MARGIN = 0.10  # 10 % Rand um die Detektionsbox, wie classify_boxes.py
-MAX_DETECTIONS = 100
+MAX_DETECTIONS = 500
 CLS_BATCH = 16
 
 MIN_BOX_PX = 8  # kleinere Boxen werden verworfen (Crop wäre unbrauchbar)
