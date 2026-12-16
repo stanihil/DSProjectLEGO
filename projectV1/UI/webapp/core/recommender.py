@@ -19,7 +19,7 @@ INVENTORIES_CSV = DATA_DIR / "inventories.csv"
 INVENTORY_PARTS_CSV = DATA_DIR / "inventory_parts.csv"
 INDEX_DB = DATA_DIR / ".set_recommender_index.sqlite3"
 
-MAX_BUCKET_PARTS = 12
+MAX_BUCKET_PARTS = 20
 MAX_RECOMMENDATIONS = 10
 INDEX_SCHEMA_VERSION = "1"
 _INDEX_LOCK = threading.Lock()

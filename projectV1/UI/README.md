@@ -142,7 +142,7 @@ Foto.
 Nach der Klassifikation werden die Teilenummern und Mengen des primären Modells
 mit den lokalen Rebrickable-Dateien unter
 `helper/set_recommender/rebrickable_all_downloads/` verglichen. Kandidaten
-kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–12 Teile). Pro Set
+kommen aus `seperate set csvs/sets_<anzahl>.csv` (aktuell 1–20 Teile). Pro Set
 wird die höchste Inventarversion aus `inventories.csv` gewählt. Nicht-Ersatzteile
 aus `inventory_parts.csv` werden nach Teilenummer summiert; Farben und Minifigs
 werden ignoriert. Es werden bis zu 10 vollständige Sets empfohlen, zuerst die

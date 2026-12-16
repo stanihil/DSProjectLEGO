@@ -121,7 +121,7 @@ local Rebrickable downloads. Candidate sets come from
 inventories are joined through `inventories.csv` and `inventory_parts.csv`.
 Matching groups by part number, ignores color and spare parts, and excludes
 minifigs. A local SQLite index is created automatically on first use and
-rebuilt when the source inventory CSVs change. Only the supplied 1–12 part
+rebuilt when the source inventory CSVs change. Only the supplied 1–20 part
 candidate buckets are searched, largest first. The limit is configurable with
 `MAX_RECOMMENDATIONS` in `webapp/core/recommender.py`. No API key or network
 request is needed.
