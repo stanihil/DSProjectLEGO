@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-13T07:17:05+00:00",
+  "updated_at": "2026-12-17T04:14:16+00:00",
   "artifacts": [
     {
       "file": "cls_legosteine-19_yolo26s-cls_224_2026-11-16.pt",
@@ -178,6 +178,96 @@
       "run_dir": "projectV1/classification/runs/cls_legosteine_20_selected",
       "git_commit": "eba6166",
       "published_at": "2026-12-13T07:17:05+00:00"
+    },
+    {
+      "file": "cls_legosteine-20-all-scratch_yolo26m-cls_224_2026-12-17.pt",
+      "sha256": "145e03293c4a80396cd6366401ee0fc85a48ebb07bc2a7f22dc96931664283db",
+      "task": "cls",
+      "dataset": "legosteine-20-all-scratch",
+      "class_count": 20,
+      "classes": [
+        "2654",
+        "3001",
+        "3002",
+        "3003",
+        "3004",
+        "3005",
+        "3009",
+        "3010",
+        "3020",
+        "3021",
+        "3022",
+        "3023",
+        "3062",
+        "3622",
+        "3623",
+        "3666",
+        "3710",
+        "4073",
+        "54200",
+        "6215"
+      ],
+      "arch": "yolo26m-cls",
+      "base_weights": "yolo26m-cls.pt",
+      "base_weights_sha256": "9f6546f33a70d910e2cd6dcca5265c4617b5670b19a1f287c39e99258bade01a",
+      "imgsz": 224,
+      "epochs": 400,
+      "seed": 0,
+      "metrics": {
+        "best_epoch": 181,
+        "epochs_run": 227,
+        "train_minutes": 203.5,
+        "top1": 0.9679,
+        "top5": 0.9972
+      },
+      "run_dir": "projectV1/classification/runs/cls_legosteine_20_all_scratch",
+      "git_commit": "bbe147b",
+      "published_at": "2026-12-17T03:13:42+00:00"
+    },
+    {
+      "file": "cls_legosteine-20-all-finetune_yolo26m-cls_224_2026-12-17.pt",
+      "sha256": "1b88728bc8a675f7dfb1e51227ef5a6f530c5bed602cab3bde4f9f2d3d3d510e",
+      "task": "cls",
+      "dataset": "legosteine-20-all-finetune",
+      "class_count": 20,
+      "classes": [
+        "2654",
+        "3001",
+        "3002",
+        "3003",
+        "3004",
+        "3005",
+        "3009",
+        "3010",
+        "3020",
+        "3021",
+        "3022",
+        "3023",
+        "3062",
+        "3622",
+        "3623",
+        "3666",
+        "3710",
+        "4073",
+        "54200",
+        "6215"
+      ],
+      "arch": "yolo26m-cls",
+      "base_weights": "cls_legosteine-20-selected_yolo26m-cls_224_2026-12-13.pt",
+      "base_weights_sha256": "a13a1e22279e1a5c76705dd074bfbbcae2cfe3fa0123539611705b9337fe9048",
+      "imgsz": 224,
+      "epochs": 100,
+      "seed": 0,
+      "metrics": {
+        "best_epoch": 41,
+        "epochs_run": 71,
+        "train_minutes": 57.4,
+        "top1": 0.9748,
+        "top5": 0.9983
+      },
+      "run_dir": "projectV1/classification/runs/cls_legosteine_20_all_finetune",
+      "git_commit": "bbe147b",
+      "published_at": "2026-12-17T04:14:16+00:00"
     }
   ]
 }

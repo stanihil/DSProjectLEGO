@@ -26,10 +26,17 @@ projectV1/dataset/cls_clean/
 projectV1/classification/data/
 projectV1/classification/data_mixed/
 projectV1/classification/data_selected/
+projectV1/classification/data_all/
+projectV1/classification/build_all_dataset.sh
+projectV1/classification/train_all_scratch.sh
+projectV1/classification/train_all_finetune.sh
 *.cache
 multi_lego_yolo/
 cuttet_multi_lego_yolo/
 Bilder vom mac/
+Bilder *Batch/
+new bilder/
+Legosteine_cropped/
 
 # output of backend/object_detection/test.py
 projectV1/backend/object_detection/bild*.jpg
